@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -498,12 +498,12 @@ public class ModSetup
 
                 break;
             }
-            case 1: // 默认
+            case 1: // 默认（Lumi 风格：改用文字标 PCL-昔涟版）
             {
-                ModMain.frmMain.ShapeTitleLogo.Visibility = Visibility.Visible;
+                ModMain.frmMain.ShapeTitleLogo.Visibility = Visibility.Collapsed;
                 ModMain.frmMain.BtnTitleHelp.Visibility = Visibility.Collapsed;
                 ModMain.frmMain.ShapeHMCLTitleLogo.Visibility = Visibility.Collapsed;
-                ModMain.frmMain.LabTitleLogo.Visibility = Visibility.Collapsed;
+                ModMain.frmMain.LabTitleLogo.Visibility = Visibility.Visible;
                 ModMain.frmMain.ImageTitleLogo.Visibility = Visibility.Collapsed;
                 ModMain.frmMain.CELogo.Visibility = Visibility.Visible;
                 if (ModMain.frmSetupUI is not null)
@@ -587,7 +587,7 @@ public class ModSetup
 
     public static void UiLogoText(string value)
     {
-        ModMain.frmMain.LabTitleLogo.Text = value;
+        ModMain.frmMain.LabTitleLogo.Text = string.IsNullOrWhiteSpace(value) ? "PCL-昔涟版" : value;
     }
 
     public static void UiLogoLeft(bool value)

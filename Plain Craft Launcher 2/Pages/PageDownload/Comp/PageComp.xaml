@@ -121,7 +121,8 @@
                           Text="{DynamicResource Download.Comp.Hint.ModrinthUnreachable}"
                           Theme="Yellow" Margin="0,0,0,15" />
             <local:MyCard x:Name="CardProjects" UseAnimation="False">
-                <StackPanel x:Name="PanProjects" Margin="12" />
+                <UniformGrid x:Name="PanProjects" Columns="3" Margin="6"
+                             SizeChanged="PanProjects_SizeChanged" />
             </local:MyCard>
             <local:MyCard Margin="0,15,0,0" x:Name="CardPages" HorizontalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Height="23" Margin="10,7">
@@ -137,10 +138,53 @@
                 </StackPanel>
             </local:MyCard>
         </StackPanel>
-        <local:MyCard HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True"
-                      x:Name="PanLoad" UseAnimation="False" Margin="40,50">
-            <local:MyLoading Margin="20,20,20,17" x:Name="Load" HorizontalAlignment="Center"
-                             VerticalAlignment="Center" />
+        <local:MyCard HorizontalAlignment="Stretch" VerticalAlignment="Top" SnapsToDevicePixels="True"
+                      x:Name="PanLoad" UseAnimation="False" Margin="0,0,0,10">
+            <StackPanel Margin="6">
+                <UniformGrid Columns="3">
+                    <Border Height="160" Margin="6" CornerRadius="14" Background="{DynamicResource ColorBrushCard}"
+                            BorderBrush="{DynamicResource ColorBrushCardLine}" BorderThickness="1">
+                        <StackPanel Margin="16,16,16,14">
+                            <Border Width="44" Height="44" CornerRadius="10" HorizontalAlignment="Left"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="13" Width="150" Margin="0,14,0,0" CornerRadius="6"
+                                    HorizontalAlignment="Left" Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,9,0,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,6,60,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Height="160" Margin="6" CornerRadius="14" Background="{DynamicResource ColorBrushCard}"
+                            BorderBrush="{DynamicResource ColorBrushCardLine}" BorderThickness="1">
+                        <StackPanel Margin="16,16,16,14">
+                            <Border Width="44" Height="44" CornerRadius="10" HorizontalAlignment="Left"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="13" Width="130" Margin="0,14,0,0" CornerRadius="6"
+                                    HorizontalAlignment="Left" Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,9,0,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,6,60,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Height="160" Margin="6" CornerRadius="14" Background="{DynamicResource ColorBrushCard}"
+                            BorderBrush="{DynamicResource ColorBrushCardLine}" BorderThickness="1">
+                        <StackPanel Margin="16,16,16,14">
+                            <Border Width="44" Height="44" CornerRadius="10" HorizontalAlignment="Left"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="13" Width="160" Margin="0,14,0,0" CornerRadius="6"
+                                    HorizontalAlignment="Left" Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,9,0,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                            <Border Height="10" Margin="0,6,60,0" CornerRadius="5"
+                                    Background="{DynamicResource ColorBrushChromeHover}" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+                <local:MyLoading Margin="20,14,20,12" x:Name="Load" HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+            </StackPanel>
         </local:MyCard>
     </StackPanel>
 </local:MyScrollViewer>

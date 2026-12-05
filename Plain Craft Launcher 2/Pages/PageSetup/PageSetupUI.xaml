@@ -480,7 +480,7 @@
             <local:MyCard Margin="0,15,0,0" Title="主题色">
                 <StackPanel Margin="20,40,20,15">
                     <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="默认是蓝色（合规要求）。想换成粉色也可以，改完重启启动器生效。" />
+                               Text="蓝色是 PCL2 原版的配色与界面；粉色会换成昔涟主题（配色、背景图一起变）。改完重启启动器生效。" />
                     <StackPanel Orientation="Horizontal">
                         <local:MyButton x:Name="BtnThemePink" Text="粉色主题" ColorType="Highlight" MinWidth="120" Height="30" Margin="0,0,10,0" Click="BtnThemePink_Click" />
                         <local:MyButton x:Name="BtnThemeBlue" Text="蓝色主题" ColorType="Normal" MinWidth="120" Height="30" Click="BtnThemeBlue_Click" />

@@ -427,6 +427,109 @@ public partial class MyCompItem
 
     #endregion
 
+    #region 卡片式布局（下载页三列网格）
+
+    /// <summary>
+    ///     把条目重排成 Lumi 风格的竖向卡片：日志/标题在顶部，描述两行，标签一行，指标在底部。
+    ///     只在下载页的三列网格中使用；详情页顶部栏、收藏夹列表仍用原来的横排布局。
+    /// </summary>
+    public void ApplyCardLayout()
+    {
+        // 根布局：三列（图标 / 内容 / 按钮）五行（头 / 描述 / 标签 / 留白 / 指标）
+        Height = 160d;
+        Margin = new Thickness(6d);
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+
+        ColumnDefinitions.Clear();
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1d, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        RowDefinitions.Clear();
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 头
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 描述
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 标签
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1d, GridUnitType.Star) }); // 留白
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 指标
+
+        // 底板
+        SetRow(CardBack, 0);
+        SetColumn(CardBack, 0);
+        SetRowSpan(CardBack, 5);
+        SetColumnSpan(CardBack, 3);
+
+        // 图标
+        var logoBorder = (Border)PathLogo.Parent;
+        logoBorder.Width = 44d;
+        logoBorder.Height = 44d;
+        logoBorder.HorizontalAlignment = HorizontalAlignment.Left;
+        logoBorder.VerticalAlignment = VerticalAlignment.Top;
+        logoBorder.Clip = new RectangleGeometry(new Rect(0d, 0d, 44d, 44d), 10d, 10d);
+        SetRow(logoBorder, 0);
+        SetColumn(logoBorder, 0);
+        SetRowSpan(logoBorder, 1);
+        SetColumnSpan(logoBorder, 1);
+
+        // 标题与副标题（上下排）
+        var titlePanel = (StackPanel)LabTitle.Parent;
+        titlePanel.Orientation = Orientation.Vertical;
+        titlePanel.Margin = new Thickness(12d, 4d, 34d, 0d);
+        titlePanel.VerticalAlignment = VerticalAlignment.Top;
+        titlePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        SetRow(titlePanel, 0);
+        SetColumn(titlePanel, 1);
+        SetColumnSpan(titlePanel, 2);
+        LabTitle.FontSize = 14d;
+        LabTitleRaw.FontSize = 11.5d;
+        LabTitleRaw.VerticalAlignment = VerticalAlignment.Top;
+        LabTitleRaw.Margin = new Thickness(0d, 3d, 0d, 0d);
+
+        // 描述：最多两行
+        LabInfo.TextWrapping = TextWrapping.Wrap;
+        LabInfo.TextTrimming = TextTrimming.CharacterEllipsis;
+        LabInfo.MaxHeight = 36d;
+        LabInfo.Margin = new Thickness(0d, 12d, 0d, 0d);
+        LabInfo.VerticalAlignment = VerticalAlignment.Top;
+        LabInfo.FontSize = 12d;
+        SetRow(LabInfo, 1);
+        SetColumn(LabInfo, 0);
+        SetColumnSpan(LabInfo, 3);
+
+        // 标签
+        PanTags.Margin = new Thickness(0d, 8d, 0d, 0d);
+        PanTags.VerticalAlignment = VerticalAlignment.Top;
+        SetRow(PanTags, 2);
+        SetColumn(PanTags, 0);
+        SetColumnSpan(PanTags, 3);
+
+        // 底部指标：卡片窄，只留版本 / 下载量 / 更新时间，来源隐去
+        var footer = (Grid)LabVersion.Parent;
+        footer.Margin = new Thickness(0d, 6d, 0d, 0d);
+        footer.VerticalAlignment = VerticalAlignment.Bottom;
+        SetRow(footer, 4);
+        SetColumn(footer, 0);
+        SetColumnSpan(footer, 3);
+        SvgIconSource.Visibility = Visibility.Collapsed;
+        LabSource.Visibility = Visibility.Collapsed;
+        if (footer.ColumnDefinitions.Count >= 12)
+        {
+            footer.ColumnDefinitions[2].Width = new GridLength(12d);
+            footer.ColumnDefinitions[5].Width = new GridLength(12d);
+            footer.ColumnDefinitions[8].Width = new GridLength(0d);
+            footer.ColumnDefinitions[11].Width = new GridLength(0d);
+        }
+
+        // 悬停按钮：右上角
+        PanButtons.VerticalAlignment = VerticalAlignment.Top;
+        PanButtons.HorizontalAlignment = HorizontalAlignment.Right;
+        PanButtons.Margin = new Thickness(0d, 4d, 0d, 0d);
+        SetRow(PanButtons, 0);
+        SetColumn(PanButtons, 2);
+        SetRowSpan(PanButtons, 1);
+    }
+
+    #endregion
+
     #region 后加载指向背景
 
     private Border _RectBack;
@@ -440,7 +543,7 @@ public partial class MyCompItem
                 var rect = new Border
                 {
                     Name = "RectBack",
-                    CornerRadius = new CornerRadius(3d),
+                    CornerRadius = new CornerRadius(14d),
                     RenderTransform = new ScaleTransform(0.8d, 0.8d),
                     RenderTransformOrigin = new Point(0.5d, 0.5d),
                     BorderThickness = new Thickness(ModBase.GetWPFSize(1d)),

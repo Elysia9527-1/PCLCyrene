@@ -1617,6 +1617,7 @@
 
     <sys:String x:Key="Launch.Home.Button.Download">Download</sys:String>
     <sys:String x:Key="Launch.Home.Button.Launch">Launch</sys:String>
+    <sys:String x:Key="Launch.Hero.Kicker">Keep playing</sys:String>
     <sys:String x:Key="Launch.Home.Button.Loading">Loading</sys:String>
     <sys:String x:Key="Launch.Home.Instance.InstallingCannotLaunch">The current instance is being installed and cannot be launched!</sys:String>
     <sys:String x:Key="Launch.Home.Instance.InstallingCannotSetup">The current instance is being installed and cannot be configured!</sys:String>

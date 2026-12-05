@@ -1535,7 +1535,7 @@ public static class ModComp
         /// </summary>
         /// <param name="showQuickDownload">是否在卡片右侧显示快速下载按钮（仅搜索结果页应传 true）。</param>
         public MyVirtualizingElement<MyCompItem> ToCompItem(bool showMcVersionDesc, bool showLoaderDesc,
-            bool showQuickDownload = false)
+            bool showQuickDownload = false, bool cardLayout = false)
         {
             // --- 1. 获取版本描述 (核心算法优化) ---
             string gameVersionDescription;
@@ -1634,6 +1634,7 @@ public static class ModComp
             return new MyVirtualizingElement<MyCompItem>(() =>
                 {
                     var newItem = new MyCompItem { Tag = this };
+                    if (cardLayout) newItem.ApplyCardLayout();
                     ApplyLogoToMyImage(newItem.PathLogo);
 
                     var title = GetControlTitle(true);
@@ -1685,7 +1686,7 @@ public static class ModComp
 
                     return newItem;
                 })
-                { Height = 64 };
+                { Height = cardLayout ? 160 : 64 };
         }
 
         public MyListItem ToListItem()

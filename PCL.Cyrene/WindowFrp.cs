@@ -32,7 +32,7 @@ public class WindowFrp : Window
         Title = "樱花穿透 · 昔涟";
         Width = 480;
         Height = 520;
-        ResizeMode = ResizeMode.NoResize;
+        ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new LinearGradientBrush(Color.FromRgb(255, 250, 252), Color.FromRgb(253, 236, 244), 90);
         FontFamily = new FontFamily("Microsoft YaHei UI");

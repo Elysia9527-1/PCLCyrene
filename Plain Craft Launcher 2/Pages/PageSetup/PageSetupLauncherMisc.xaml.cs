@@ -332,62 +332,62 @@ public partial class PageSetupLauncherMisc
 
     private void BtnLanPort_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowLanPort { }.ShowDialog();
+        new WindowLanPort { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnCrashDiag_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowCrash { }.ShowDialog();
+        new WindowCrash { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnJavaDoctor_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowJavaDoctor { }.ShowDialog();
+        new WindowJavaDoctor { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnPackExport_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowPackExport { }.ShowDialog();
+        new WindowPackExport { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnModUpdate_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowModUpdate { }.ShowDialog();
+        new WindowModUpdate { Owner = ModMain.frmMain }.Show();
     }
 
 
     private void BtnResourceLib_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowResourceLibrary { }.ShowDialog();
+        new WindowResourceLibrary { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnSaveBackup_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowSaveBackup { }.ShowDialog();
+        new WindowSaveBackup { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnPreflight_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowPreflight { }.ShowDialog();
+        new WindowPreflight { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnLogDoctor_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowLogDoctor { }.ShowDialog();
+        new WindowLogDoctor { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnUpdateVerify_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowUpdateVerify { }.ShowDialog();
+        new WindowUpdateVerify { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnShots_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowScreenshots { }.ShowDialog();
+        new WindowScreenshots { Owner = ModMain.frmMain }.Show();
     }
 
     private void BtnServer_Click(object sender, MouseButtonEventArgs e)
     {
-        new WindowSimpleServer { }.ShowDialog();
+        new WindowSimpleServer { Owner = ModMain.frmMain }.Show();
     }
 }

@@ -3,9 +3,9 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:local="clr-namespace:PCL"
       xmlns:svgIcon="clr-namespace:PCL.Core.UI.Controls.SvgIcon;assembly=PCL.Core"
-      x:Name="PanBack" Height="64"
+      x:Name="PanBack" Height="74"
       RenderTransformOrigin="0.5,0.5" Background="{StaticResource ColorBrushSemiTransparent}"
-      SnapsToDevicePixels="True">
+      SnapsToDevicePixels="True" Margin="3,3,3,3">
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="7" />
         <ColumnDefinition Width="50" />
@@ -21,6 +21,12 @@
         <RowDefinition Height="16" />
         <RowDefinition Height="1.1*" />
     </Grid.RowDefinitions>
+    <!-- Lumi 风格卡片底板 -->
+    <Border x:Name="CardBack" Grid.ColumnSpan="6" Grid.RowSpan="5" Panel.ZIndex="-1"
+            CornerRadius="14" SnapsToDevicePixels="True" UseLayoutRounding="True"
+            IsHitTestVisible="False"
+            Background="{DynamicResource ColorBrushCard}"
+            BorderBrush="{DynamicResource ColorBrushCardLine}" BorderThickness="1" />
     <!-- Logo -->
     <Border Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" IsHitTestVisible="False" SnapsToDevicePixels="True"
             UseLayoutRounding="True"

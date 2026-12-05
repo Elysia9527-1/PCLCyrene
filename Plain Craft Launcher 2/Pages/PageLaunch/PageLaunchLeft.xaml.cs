@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -341,6 +341,16 @@ public partial class PageLaunchLeft
                 ? Visibility.Collapsed
                 : Visibility.Visible;
         if (currentState == 3) ModMain.frmLaunchLeft.BtnMore.Visibility = ModMain.frmLaunchLeft.BtnInstance.Visibility;
+
+        // 同步首页右侧的 Hero 区域
+        try
+        {
+            ModMain.frmLaunchRight?.RefreshHero();
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "刷新首页 Hero 失败", ModBase.LogLevel.Debug);
+        }
     }
 
     // 取消按钮

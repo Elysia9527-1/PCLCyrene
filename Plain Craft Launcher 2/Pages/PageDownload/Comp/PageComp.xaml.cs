@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
@@ -18,6 +18,15 @@ public partial class PageComp
 
     public ModComp.CompProjectStorage storage = new();
 
+    /// <summary>
+    ///     结果网格的列数跟着窗口宽度走：每列至少 320 像素，最多 4 列。
+    /// </summary>
+    private void PanProjects_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var columns = Math.Clamp((int)Math.Floor(e.NewSize.Width / 430d), 1, 3);
+        if (PanProjects.Columns != columns) PanProjects.Columns = columns;
+    }
+
     // 结果 UI 化
     private void Load_OnFinish()
     {
@@ -34,7 +43,7 @@ public partial class PageComp
                 PanProjects.Children.Add(result.ToCompItem(loader.input.gameVersion is null,
                     loader.input.modLoader == ModComp.CompLoaderType.Any &&
                     (PageType == ModComp.CompType.Mod || PageType == ModComp.CompType.ModPack),
-                    showQuickDownload));
+                    showQuickDownload, cardLayout: true));
             }
             // 页码
             CardPages.Visibility =

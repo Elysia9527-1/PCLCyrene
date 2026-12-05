@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -23,7 +23,13 @@ public partial class MyRadioButton
     public enum ColorState
     {
         White,
-        Highlight
+        Highlight,
+
+        /// <summary>
+        ///     浅色外壳（白色标题栏）内使用的胶囊标签：未选中为深色文字，
+        ///     选中为主色文字 + 主色浅底胶囊。
+        /// </summary>
+        Soft
     }
 
     // 动画
@@ -390,6 +396,64 @@ public partial class MyRadioButton
 
                         break;
                     }
+                    case ColorState.Soft:
+                    {
+                        if (Checked)
+                        {
+                            // 勾选：主色浅底胶囊 + 主色文字
+                            ModAnimation.AniStart(
+                                new[]
+                                {
+                                    ModAnimation.AaColor(ShapeLogo, Shape.FillProperty, "ColorBrush3",
+                                        animationTimeOfCheck),
+                                    ModAnimation.AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrush3",
+                                        animationTimeOfCheck)
+                                }, "MyRadioButton Checked " + Uuid);
+                            ModAnimation.AniStart(
+                                ModAnimation.AaColor(this, BackgroundProperty, "ColorBrush6", animationTimeOfCheck),
+                                "MyRadioButton Color " + Uuid);
+                        }
+                        else if (isMouseDown)
+                        {
+                            // 按下
+                            ModAnimation.AniStart(
+                                ModAnimation.AaColor(this, BackgroundProperty, "ColorBrush7", 60),
+                                "MyRadioButton Color " + Uuid);
+                        }
+                        else if (IsMouseOver)
+                        {
+                            // 指向
+                            ModAnimation.AniStart(
+                                new[]
+                                {
+                                    ModAnimation.AaColor(ShapeLogo, Shape.FillProperty, "ColorBrush2",
+                                        animationTimeOfMouseIn),
+                                    ModAnimation.AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrush2",
+                                        animationTimeOfMouseIn)
+                                }, "MyRadioButton Checked " + Uuid);
+                            ModAnimation.AniStart(
+                                ModAnimation.AaColor(this, BackgroundProperty, "ColorBrushChromeHover",
+                                    animationTimeOfMouseIn), "MyRadioButton Color " + Uuid);
+                        }
+                        else
+                        {
+                            // 正常
+                            ModAnimation.AniStart(
+                                new[]
+                                {
+                                    ModAnimation.AaColor(ShapeLogo, Shape.FillProperty, "ColorBrushChromeFore",
+                                        animationTimeOfMouseOut),
+                                    ModAnimation.AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrushChromeFore",
+                                        animationTimeOfMouseOut)
+                                }, "MyRadioButton Checked " + Uuid);
+                            ModAnimation.AniStart(
+                                ModAnimation.AaColor(this, BackgroundProperty,
+                                    new ModBase.MyColor(0d, 255d, 255d, 255d) - Background, animationTimeOfMouseOut),
+                                "MyRadioButton Color " + Uuid);
+                        }
+
+                        break;
+                    }
                     case ColorState.Highlight:
                     {
                         if (Checked)
@@ -472,6 +536,23 @@ public partial class MyRadioButton
                             Background = (Brush)ThemeManager.AppResources["ColorBrushSemiTransparent"];
                             ShapeLogo.Fill = new ModBase.MyColor(255d, 255d, 255d);
                             LabText.Foreground = new ModBase.MyColor(255d, 255d, 255d);
+                        }
+
+                        break;
+                    }
+                    case ColorState.Soft:
+                    {
+                        if (Checked)
+                        {
+                            SetResourceReference(BackgroundProperty, "ColorBrush6");
+                            ShapeLogo.SetResourceReference(Shape.FillProperty, "ColorBrush3");
+                            LabText.SetResourceReference(TextBlock.ForegroundProperty, "ColorBrush3");
+                        }
+                        else
+                        {
+                            Background = new ModBase.MyColor(0d, 255d, 255d, 255d);
+                            ShapeLogo.SetResourceReference(Shape.FillProperty, "ColorBrushChromeFore");
+                            LabText.SetResourceReference(TextBlock.ForegroundProperty, "ColorBrushChromeFore");
                         }
 
                         break;

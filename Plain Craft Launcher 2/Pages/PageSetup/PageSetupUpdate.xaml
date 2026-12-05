@@ -11,7 +11,7 @@
                 <StackPanel Margin="20,15,20,15">
                     <TextBlock FontWeight="SemiBold" Text="从本地更新包更新" />
                     <TextBlock Margin="0,6,0,12" Opacity="0.7" TextWrapping="Wrap"
-                               Text="选一个 zip 更新包，启动器会自己关掉、覆盖安装，然后再重新打开。更新包从你自己那儿拿，不走 PCL 的服务器。" />
+                               Text="选一个 zip 更新包，启动器会自己关掉、覆盖安装，然后再重新打开。\n\n更新包在官网或 GitHub Releases 下载。" />
                     <local:MyButton x:Name="BtnLocalUpdate" Height="30" Width="160" HorizontalAlignment="Left"
                                     Text="选择更新包…" Click="BtnLocalUpdate_Click" />
                 </StackPanel>
@@ -105,17 +105,7 @@
                     </Grid>
                 </StackPanel>
             </local:MyCard>
-            <local:MyCard Margin="0,15" Title="检查更新">
-                <StackPanel Margin="20,40,20,15">
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="去官网看看有没有新版本。下载好的更新包，用上面那一块「从本地更新包更新」装上就行。" />
-                    <local:MyButton x:Name="BtnCheckSite" Text="打开官网 / 下载更新包" ColorType="Highlight"
-                                    MinWidth="200" Height="32" HorizontalAlignment="Left"
-                                    Click="BtnCheckSite_Click" />
-                    <TextBlock x:Name="TextSiteStatus" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource ColorBrushGray4}" />
-                </StackPanel>
-            </local:MyCard>            <local:MyCard Margin="0,15" Title="同一个出处">
+            <local:MyCard Margin="0,15" Title="同一个出处">
                 <StackPanel Margin="20,40,20,15">
                     <TextBlock Text="安装包和更新包由同一次构建产出（build-and-package.ps1），内容完全一致——装哪个都一样，只是安装包会建快捷方式。" TextWrapping="Wrap" />
                 </StackPanel>

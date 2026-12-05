@@ -17,8 +17,8 @@
 
 ## 下载
 
-见 [Releases](https://github.com/Sandorce/PCLCyrene/releases)：
-PCLCyrene-Setup.exe（安装包）、PCLCyrene-Update.zip（更新包）。
+见 [Releases](https://github.com/Elysia9527-1/PCLCyrene/releases)：
+CyreneLauncher-Setup.exe（安装包）、CyreneLauncher-Update.zip（更新包）。
 
 ## 结构
 

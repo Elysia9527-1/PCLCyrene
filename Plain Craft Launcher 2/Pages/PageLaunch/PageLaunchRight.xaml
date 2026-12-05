@@ -2,23 +2,58 @@
                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                    xmlns:local="clr-namespace:PCL"> <!-- 不知道为啥只有这个文件不能在 XAML 设置 PanScroll -->
-    <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
-        <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
-            <StackPanel x:Name="PanCustom" />
-            <local:MyCard Margin="0,0,0,15" Title="{DynamicResource Launch.Right.CommunityHint.Title}" x:Name="PanHint">
-                <local:MyIconButton LogoScale="1.1"
-                                    SvgIcon="lucide/x"
-                                    Height="20" Width="20" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                    x:Name="BtnHintClose"
-                                    Click="BtnHintClose_Click" />
-                <StackPanel Margin="25,38,23,15">
-                    <TextBlock x:Name="LabHint1" TextWrapping="Wrap" Margin="0,0,0,2" FontSize="13.5" />
-                    <TextBlock x:Name="LabHint2" TextWrapping="Wrap" Margin="0,0,0,2" FontSize="13.5" />
-                </StackPanel>
-            </local:MyCard>
-            <local:MyCard Margin="0,0,0,15" Title="{DynamicResource Launch.Right.Log.Title}" x:Name="PanLog">
-                <TextBlock x:Name="LabLog" Margin="20,38,20,18" TextTrimming="None" TextWrapping="Wrap" />
-            </local:MyCard>
+    <Grid>
+        <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
+            <StackPanel Name="PanMain" Margin="25,25,25,120" Grid.IsSharedSizeScope="True">
+                <StackPanel x:Name="PanCustom" />
+                <local:MyCard Margin="0,0,0,15" Title="{DynamicResource Launch.Right.CommunityHint.Title}" x:Name="PanHint">
+                    <local:MyIconButton LogoScale="1.1"
+                                        SvgIcon="lucide/x"
+                                        Height="20" Width="20" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        x:Name="BtnHintClose"
+                                        Click="BtnHintClose_Click" />
+                    <StackPanel Margin="25,38,23,15">
+                        <TextBlock x:Name="LabHint1" TextWrapping="Wrap" Margin="0,0,0,2" FontSize="13.5" />
+                        <TextBlock x:Name="LabHint2" TextWrapping="Wrap" Margin="0,0,0,2" FontSize="13.5" />
+                    </StackPanel>
+                </local:MyCard>
+                <local:MyCard Margin="0,0,0,15" Title="{DynamicResource Launch.Right.Log.Title}" x:Name="PanLog">
+                    <TextBlock x:Name="LabLog" Margin="20,38,20,18" TextTrimming="None" TextWrapping="Wrap" />
+                </local:MyCard>
+            </StackPanel>
+        </local:MyScrollViewer>
+        <!-- 首页 Hero（Lumi 风格）：底部大标题 + 元信息，浮在壁纸上 -->
+        <Rectangle x:Name="PanHeroScrim" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                   Width="1040" Height="380" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush MappingMode="RelativeToBoundingBox" Center="0,1" GradientOrigin="0,1"
+                                     RadiusX="0.85" RadiusY="1">
+                    <GradientStop Color="#7A000000" Offset="0" />
+                    <GradientStop Color="#3D000000" Offset="0.5" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <StackPanel x:Name="PanHero" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Margin="34,0,0,34" IsHitTestVisible="False" Visibility="Collapsed">
+            <TextBlock x:Name="LabHeroKicker" FontSize="12" FontWeight="SemiBold"
+                       Foreground="#E6FFFFFF" Opacity="0.9" Margin="3,0,0,8">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.55" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="LabHeroTitle" FontSize="42" FontWeight="Bold" Foreground="White"
+                       MaxWidth="920" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="22" ShadowDepth="2" Direction="270" Opacity="0.7" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="LabHeroMeta" FontSize="13" Foreground="#F2FFFFFF" Opacity="0.92" Margin="4,10,0,0"
+                       MaxWidth="920" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.55" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
         </StackPanel>
-    </local:MyScrollViewer>
+    </Grid>
 </local:MyPageRight>

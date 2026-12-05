@@ -698,14 +698,14 @@ public partial class FormMain
 
     private void BtnTitleFrp_Click(object sender, EventArgs e)
     {
-        var window = new WindowFrp { };
-        window.ShowDialog();
+        var window = new WindowFrp { Owner = ModMain.frmMain };
+        window.Show();
     }
 
     private void BtnTitlePack_Click(object sender, EventArgs e)
     {
-        var window = new WindowPackTool { };
-        window.ShowDialog();
+        var window = new WindowPackTool { Owner = ModMain.frmMain };
+        window.Show();
     }
 
     #endregion
@@ -2304,6 +2304,6 @@ public partial class FormMain
 
     private void BtnTitleServer_Click(object sender, EventArgs e)
     {
-        new WindowSimpleServer { }.ShowDialog();
+        new WindowSimpleServer { Owner = ModMain.frmMain }.Show();
     }
 }

@@ -17,6 +17,9 @@ public static class CyreneHost
     /// <summary>安装一个 .mrpack：(文件路径)。</summary>
     public static Action<string>? InstallModpack { get; set; }
 
+    /// <summary>退出启动器（更新完要重启时用）。</summary>
+    public static Action? ExitApplication { get; set; }
+
     /// <summary>打开崩溃诊断窗口。</summary>
     public static Action? ShowCrash { get; set; }
 }

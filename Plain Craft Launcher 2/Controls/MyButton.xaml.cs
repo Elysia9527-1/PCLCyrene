@@ -15,7 +15,12 @@ public partial class MyButton
     {
         Normal = 0,
         Highlight = 1,
-        Red = 2
+        Red = 2,
+
+        /// <summary>
+        /// 实心主色按钮（主行动按钮）：主色底 + 白色文字，悬停时加深。
+        /// </summary>
+        Primary = 3
     }
 
     // 自定义事件
@@ -35,6 +40,20 @@ public partial class MyButton
             if (sender is not null) ((MyButton)sender).PanFore.Padding = (Thickness)e.NewValue;
         }));
     
+    public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register("CornerRadius",
+        typeof(CornerRadius), typeof(MyButton),
+        new PropertyMetadata(new CornerRadius(8), (sender, e) =>
+        {
+            if (sender is not null && ((MyButton)sender).PanFore is not null)
+                ((MyButton)sender).PanFore.CornerRadius = (CornerRadius)e.NewValue;
+        }));
+
+    public static readonly DependencyProperty TextSizeProperty = DependencyProperty.Register("TextSize", typeof(double),
+        typeof(MyButton), new PropertyMetadata(13d, (sender, e) =>
+        {
+            if (sender is not null) ((MyButton)sender).LabText.FontSize = (double)e.NewValue;
+        }));
+
     private ColorState _ColorType = ColorState.Normal; // 配色方案
 
     // 鼠标点击判定（务必放在点击事件之后，以使得 Button_MouseUp 先于 Button_MouseLeave 执行）
@@ -88,6 +107,24 @@ public partial class MyButton
         set => PanFore.Padding = value;
     }
 
+    /// <summary>
+    ///     圆角半径，默认 8，胶囊按钮可设为高度的一半。
+    /// </summary>
+    public CornerRadius CornerRadius
+    {
+        get => (CornerRadius)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
+    }
+
+    /// <summary>
+    ///     按钮文字字号，默认 13。
+    /// </summary>
+    public double TextSize
+    {
+        get => (double)GetValue(TextSizeProperty);
+        set => SetValue(TextSizeProperty, value);
+    }
+
     public Transform RealRenderTransform
     {
         get => PanFore.RenderTransform;
@@ -104,8 +141,30 @@ public partial class MyButton
             ColorState.Normal => IsMouseOver ? "ColorBrush3" : "ColorBrush1",
             ColorState.Highlight => IsMouseOver ? "ColorBrush3" : "ColorBrush2",
             ColorState.Red => IsMouseOver ? "ColorBrushRedLight" : "ColorBrushRedDark",
+            ColorState.Primary => IsMouseOver ? "ColorBrush2" : "ColorBrush3",
             _ => "ColorBrush1"
         };
+    }
+
+    /// <summary>
+    ///     实心主色按钮的配色（不参与渐变动画，直接切换资源引用）。
+    /// </summary>
+    private void RefreshPrimaryBrushes()
+    {
+        ModAnimation.AniStop("MyButton Color " + Uuid);
+        ModAnimation.AniStop("MyButton Background " + Uuid);
+        if (!IsEnabled)
+        {
+            PanFore.SetResourceReference(BorderBrushProperty, "ColorBrushGray5");
+            PanFore.SetResourceReference(BackgroundProperty, "ColorBrushGray6");
+            LabText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "ColorBrushGray4");
+            return;
+        }
+
+        var backKey = IsMouseOver ? "ColorBrush2" : "ColorBrush3";
+        PanFore.SetResourceReference(BorderBrushProperty, backKey);
+        PanFore.SetResourceReference(BackgroundProperty, backKey);
+        LabText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "ColorBrushInfoDark");
     }
 
     private void StartBorderBrushAnimation(string resourceKey, int duration)
@@ -121,6 +180,12 @@ public partial class MyButton
     {
         try
         {
+            if (_ColorType == ColorState.Primary)
+            {
+                RefreshPrimaryBrushes();
+                return;
+            }
+
             if (ControlVisualHelpers.ShouldAnimate(this)) // 防止默认属性变更触发动画
             {
                 if (IsEnabled)
@@ -175,6 +240,12 @@ public partial class MyButton
 
     private void Button_MouseEnter()
     {
+        if (_ColorType == ColorState.Primary)
+        {
+            RefreshPrimaryBrushes();
+            return;
+        }
+
         ModAnimation.AniStart(
             ModAnimation.AaColor(PanFore, BackgroundProperty,
                 _ColorType == ColorState.Red ? "ColorBrushRedBack" : "ColorBrush7", animationColorIn),
@@ -196,7 +267,9 @@ public partial class MyButton
 
     private void Button_MouseLeave()
     {
-        if (!IsMouseOver)
+        if (_ColorType == ColorState.Primary)
+            RefreshPrimaryBrushes();
+        else if (!IsMouseOver)
             ModAnimation.AniStart(
                 ModAnimation.AaColor(PanFore, BackgroundProperty, "ColorBrushHalfWhite", animationColorOut),
                 "MyButton Background " + Uuid);

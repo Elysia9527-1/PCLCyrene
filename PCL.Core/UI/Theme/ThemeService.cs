@@ -146,6 +146,12 @@ public sealed partial class ThemeService
     }
 
     /// <summary>
+    /// 是否处于粉色（昔涟）主题。为 false 时按 PCL2 原版的配色与界面渲染。
+    /// </summary>
+    public static bool IsPinkTheme => System.IO.File.Exists(
+        System.IO.Path.Combine(AppContext.BaseDirectory, "PCL", "theme-pink.flag"));
+
+    /// <summary>
     /// 获取当前色彩主题对应的各种参数。
     /// </summary>
     public static (int Hue, double LightAdjust, double ChromaAdjust) GetCurrentThemeArgs()
@@ -154,7 +160,7 @@ public sealed partial class ThemeService
         return theme switch
         {
             ColorTheme.SkyBlue => (235, 0.36, 0.2),
-            ColorTheme.CatBlue => System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "PCL", "theme-pink.flag")) ? (335, 0, -0.2) : (210, 0, 0),
+            ColorTheme.CatBlue => IsPinkTheme ? (335, 0, -0.2) : (210, 0, 0),
             ColorTheme.DeathBlue => (268, -0.05, -0.1),
             ColorTheme.HmclBlue => (275, -0.03, -0.35),
 #if DEBUG
@@ -242,5 +248,29 @@ public sealed partial class ThemeService
     {
         var colors = _CalculateColors(CurrentTone, GetCurrentThemeArgs());
         foreach (var c in colors) c.Apply();
+        ApplyChromeResources();
+    }
+
+    /// <summary>
+    /// 应用标题栏等外壳（chrome）配色。<br/>
+    /// 该组颜色刻意保持中性：深色文字 / 浅色底，仅让强调色出现在选中项与主按钮上。
+    /// </summary>
+    public static void ApplyChromeResources()
+    {
+        var tone = CurrentTone;
+        var chromeAlpha = IsDarkMode ? 0.88 : 0.95;
+        CatColorResource[] resources =
+        [
+            LabColor.FromLch(tone.LWhite, alpha: chromeAlpha).ToCatColor("Chrome", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.12).ToCatColor("ChromeLine", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.90).ToCatColor("ChromeFore", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.45).ToCatColor("ChromeForeSub", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.05).ToCatColor("ChromeChip", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.06).ToCatColor("ChromeHover", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.28).ToCatColor("ChromeShadow", false),
+            LabColor.FromLch(tone.LWhite, alpha: IsDarkMode ? 0.70 : 0.96).ToCatColor("Card", false),
+            LabColor.FromLch(tone.LForeground, alpha: 0.07).ToCatColor("CardLine", false)
+        ];
+        foreach (var c in resources) c.Apply();
     }
 }

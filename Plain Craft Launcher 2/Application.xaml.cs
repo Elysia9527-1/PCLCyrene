@@ -62,6 +62,7 @@ public partial class Application
             try { ok?.Invoke(); } catch { }
         };
         CyreneHost.InstallModpack = path => ModModpack.ModpackInstall(path);
+        CyreneHost.ExitApplication = () => ModMain.frmMain.EndProgram(false, true);
         CyreneHost.ShowCrash = () =>
         {
             try { new WindowCrash { Owner = ModMain.frmMain }.ShowDialog(); } catch { }

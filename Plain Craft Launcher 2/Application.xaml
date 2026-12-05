@@ -85,6 +85,16 @@
             <SolidColorBrush x:Key="ColorBrushInfoDark">#ffffff</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushInfo">#000000</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushDebug">#95a5a6</SolidColorBrush>
+            <!-- 外壳（标题栏 / 首页浮层）配色，运行时由 ThemeService.ApplyChromeResources 按主题重算 -->
+            <SolidColorBrush x:Key="ColorBrushChrome">#F2FFFFFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeLine">#1F000000</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeFore">#E61F1F23</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeForeSub">#73000000</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeChip">#0D000000</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeHover">#0F000000</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushChromeShadow">#47000000</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushCard">#F5FFFFFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushCardLine">#12000000</SolidColorBrush>
 
             <!-- Window -->
             <Style TargetType="{x:Type Window}" x:Key="MyWindow">

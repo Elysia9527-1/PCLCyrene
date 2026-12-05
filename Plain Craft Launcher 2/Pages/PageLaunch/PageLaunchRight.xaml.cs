@@ -43,6 +43,37 @@ public partial class PageLaunchRight : IRefreshable
         _EnsureHomepageLiveWatcher();
     }
 
+    /// <summary>
+    ///     刷新首页 Hero 区域（Lumi 风格：底部大标题 + 版本信息）。
+    /// </summary>
+    public void RefreshHero()
+    {
+        var instance = ModInstanceList.McMcInstanceSelected;
+        if (instance is null)
+        {
+            PanHero.Visibility = Visibility.Collapsed;
+            PanHeroScrim.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        PanHero.Visibility = Visibility.Visible;
+        PanHeroScrim.Visibility = Visibility.Visible;
+        LabHeroKicker.Text = Lang.Text("Launch.Hero.Kicker");
+        LabHeroTitle.Text = instance.Name;
+        var meta = "";
+        try
+        {
+            meta = instance.Info.ToString().Replace(", ", "  ·  ")
+                .Replace(Lang.Text("Minecraft.Version.Vanilla") + " ", "Minecraft ");
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "刷新首页 Hero 版本信息失败", ModBase.LogLevel.Debug);
+        }
+
+        LabHeroMeta.Text = string.IsNullOrEmpty(meta) ? instance.PathInstance : meta;
+    }
+
     // 暂时关闭快照版提示
     private void BtnHintClose_Click(object sender, EventArgs e)
     {

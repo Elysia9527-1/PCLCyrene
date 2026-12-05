@@ -346,34 +346,4 @@ public partial class PageSetupUpdate
         window.ShowDialog();
     }
 
-    private void BtnCheckSite_Click(object sender, MouseButtonEventArgs e)
-    {
-        // 优先用 PCL\site-url.txt 里配置的地址；没有就打开本地官网
-        var urlFile = System.IO.Path.Combine(AppContext.BaseDirectory, "PCL", "site-url.txt");
-        var url = "";
-        try { if (System.IO.File.Exists(urlFile)) url = System.IO.File.ReadAllText(urlFile).Trim(); } catch { }
-
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(url))
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-                TextSiteStatus.Text = "已打开：" + url;
-                return;
-            }
-
-            var local = @"I:\CCL\website\index.html";
-            if (System.IO.File.Exists(local))
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(local) { UseShellExecute = true });
-                TextSiteStatus.Text = "官网还没上线，先打开了本地页面。上线后把地址写进 PCL\\site-url.txt 就会跳过去了。";
-                return;
-            }
-
-            TextSiteStatus.Text = "还没有官网地址。把网址写进 PCL\\site-url.txt 即可启用。";
-        }
-        catch (Exception ex)
-        {
-            TextSiteStatus.Text = "打开失败：" + ex.Message;
-        }
-    }}
+}

@@ -42,23 +42,26 @@ public static class ThemeManager
     // 主页面背景
     private static void RefreshBackground()
     {
-        // 伙伴的背景图：优先使用内置的昔涟图片
-        try
+        // 昔涟背景图只在粉色主题下启用；蓝色主题回到 PCL2 原版的渐变 / 纯色背景
+        if (ThemeService.IsPinkTheme)
         {
-            var img = new BitmapImage(new Uri("pack://application:,,,/Images/cyrene-bg.jpg"));
-            var brush = new ImageBrush(img)
+            try
             {
-                Stretch = Stretch.UniformToFill,
-                AlignmentX = AlignmentX.Center,
-                AlignmentY = AlignmentY.Center
-            };
-            brush.Freeze();
-            ModMain.frmMain.PanForm.Background = brush;
-            return;
-        }
-        catch
-        {
-            // 没有图片时退回原本的渐变
+                var img = new BitmapImage(new Uri("pack://application:,,,/Images/cyrene-bg.jpg"));
+                var brush = new ImageBrush(img)
+                {
+                    Stretch = Stretch.UniformToFill,
+                    AlignmentX = AlignmentX.Center,
+                    AlignmentY = AlignmentY.Center
+                };
+                brush.Freeze();
+                ModMain.frmMain.PanForm.Background = brush;
+                return;
+            }
+            catch
+            {
+                // 没有图片时退回原本的渐变
+            }
         }
         if (Config.Preference.Background.BackgroundColorful)
         {

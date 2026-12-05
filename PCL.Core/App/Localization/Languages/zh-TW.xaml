@@ -1617,6 +1617,7 @@
 
     <sys:String x:Key="Launch.Home.Button.Download">下載遊戲</sys:String>
     <sys:String x:Key="Launch.Home.Button.Launch">啟動遊戲</sys:String>
+    <sys:String x:Key="Launch.Hero.Kicker">繼續你的世界</sys:String>
     <sys:String x:Key="Launch.Home.Button.Loading">正在載入</sys:String>
     <sys:String x:Key="Launch.Home.Instance.InstallingCannotLaunch">目前實例正在安裝，無法啟動！</sys:String>
     <sys:String x:Key="Launch.Home.Instance.InstallingCannotSetup">目前實例正在安裝，暫無法進行實例設定！</sys:String>
