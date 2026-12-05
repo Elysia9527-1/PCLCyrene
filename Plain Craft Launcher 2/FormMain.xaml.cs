@@ -156,7 +156,11 @@ public partial class FormMain
             ModMain.frmLaunchLeft.SetValue(ContentPresenter.ContentProperty, null);
         if (ModMain.frmLaunchRight.Parent is not null)
             ModMain.frmLaunchRight.SetValue(ContentPresenter.ContentProperty, null);
-        PanMainLeft.Child = ModMain.frmLaunchLeft;
+        // Lumi 风格：启动页的登录卡首次打开就浮到内容区右下角
+        ModMain.frmLaunchLeft.Width = 300d;
+        ModMain.frmLaunchLeft.Height = 430d;
+        PanLaunchOverlay.Child = ModMain.frmLaunchLeft;
+        PanLaunchOverlay.Visibility = Visibility.Visible;
         pageLeft = ModMain.frmLaunchLeft;
         PanMainRight.Child = ModMain.frmLaunchRight;
         pageRight = ModMain.frmLaunchRight;
@@ -2008,7 +2012,9 @@ public partial class FormMain
         pageLeft = (MyPageLeft)targetLeft;
         pageRight = (MyPageRight)targetRight;
         // 触发页面通用动画
-        ((MyPageLeft)PanMainLeft.Child).TriggerHideAnimation();
+        (PanNavHost.Child as MyPageLeft)?.TriggerHideAnimation();
+        (PanMainLeft.Child as MyPageLeft)?.TriggerHideAnimation();
+        (PanLaunchOverlay.Child as MyPageLeft)?.TriggerHideAnimation();
         ((MyPageRight)PanMainRight.Child).PageOnExit();
         ModAnimation.AniEndControl();
         // 执行动画
@@ -2017,8 +2023,34 @@ public partial class FormMain
             ModAnimation.AaCode(() =>
             {
                 ModAnimation.AniBeginControl();
-                // 把新页面添加进容器
-                PanMainLeft.Child = pageLeft;
+                // 把新页面添加进容器（Lumi 风格的下载 / 设置 / 工具页走顶部横排胶囊）
+                if (pageLeft.IsHorizontalNav())
+                {
+                    PanMainLeft.Child = null;
+                    PanLaunchOverlay.Child = null;
+                    PanLaunchOverlay.Visibility = Visibility.Collapsed;
+                    PanNavHost.Child = pageLeft;
+                    PanNavHost.Visibility = Visibility.Visible;
+                }
+                else if (pageLeft is PageLaunchLeft)
+                {
+                    // Lumi 风格：启动页的登录卡浮到内容区右下角
+                    PanNavHost.Child = null;
+                    PanNavHost.Visibility = Visibility.Collapsed;
+                    PanMainLeft.Child = null;
+                    pageLeft.Width = 300d;
+                    pageLeft.Height = 430d;
+                    PanLaunchOverlay.Child = pageLeft;
+                    PanLaunchOverlay.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    PanNavHost.Child = null;
+                    PanNavHost.Visibility = Visibility.Collapsed;
+                    PanLaunchOverlay.Child = null;
+                    PanLaunchOverlay.Visibility = Visibility.Collapsed;
+                    PanMainLeft.Child = pageLeft;
+                }
                 pageLeft.Opacity = 0d;
                 PanMainLeft.Background = null;
                 ModAnimation.AniEndControl();

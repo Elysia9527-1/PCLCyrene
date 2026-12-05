@@ -212,21 +212,32 @@
                     </Rectangle>
                 </Grid>
                 <Grid x:Name="PanMain" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="1*" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="1*" />
                     </Grid.ColumnDefinitions>
-                    <Border Grid.Column="1" Grid.IsSharedSizeScope="True" UseLayoutRounding="True"
+                    <!-- Lumi 风格：原来左侧那栏功能，改成顶部横排胶囊，嵌在内容区里 -->
+                    <Border x:Name="PanNavHost" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Margin="10,12,10,0"
+                            Visibility="Collapsed" />
+                    <Border Grid.Row="1" Grid.Column="1" Grid.IsSharedSizeScope="True" UseLayoutRounding="True"
                             SnapsToDevicePixels="True">
                         <Border x:Name="PanMainRight" RenderOptions.BitmapScalingMode="NearestNeighbor"
                                 UseLayoutRounding="True" SnapsToDevicePixels="False" />
                     </Border>
-                    <Border Grid.Column="0" Grid.IsSharedSizeScope="True" UseLayoutRounding="True"
+                    <Border Grid.Row="1" Grid.Column="0" Grid.IsSharedSizeScope="True" UseLayoutRounding="True"
                             SnapsToDevicePixels="True">
                         <Border x:Name="PanMainLeft" RenderOptions.BitmapScalingMode="NearestNeighbor"
                                 SizeChanged="PanMainLeft_SizeChanged"
                                 UseLayoutRounding="True" SnapsToDevicePixels="False" />
                     </Border>
+                    <!-- Lumi 风格：启动页那张登录 / 启动卡片，改成浮在内容区右下角的悬浮卡 -->
+                    <Border x:Name="PanLaunchOverlay" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                            Panel.ZIndex="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Margin="0,0,16,16" Visibility="Collapsed" />
                 </Grid>
                 <StackPanel x:Name="PanHint" UseLayoutRounding="True"
                             SnapsToDevicePixels="True" HorizontalAlignment="Left" VerticalAlignment="Bottom"

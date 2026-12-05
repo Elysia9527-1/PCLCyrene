@@ -84,6 +84,8 @@ public partial class Application
                     timer.Stop();
                     ChangeLog.ShowIfUpdated();
                     Greetings.OnStartup();
+                    // 问候是启动后 900ms 才生成的，Hero 早就画完了，这里补一次刷新
+                    try { ModMain.frmLaunchRight?.RefreshHero(); } catch { }
                     CrashWatch.CheckAndShow();
                 };
                 timer.Start();

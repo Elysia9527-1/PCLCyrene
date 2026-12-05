@@ -1,8 +1,9 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
@@ -57,13 +58,14 @@ public partial class PageSelectLeft : IRefreshable
             // 创建 UI
             ModMain.frmSelectLeft.PanList.Children.Clear();
 
-            // 文件夹列表标题
-            ModMain.frmSelectLeft.PanList.Children.Add(new TextBlock
+            // 文件夹列表标题（横排胶囊：用一条细分隔线代替标题文字）
+            ModMain.frmSelectLeft.PanList.Children.Add(new Border
             {
-                Text = Lang.Text("Select.Folder.ListTitle"),
-                Margin = new Thickness(13, 18, 5, 4),
-                Opacity = 0.6,
-                FontSize = 12
+                Width = 1,
+                Height = 20,
+                Margin = new Thickness(8, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = (Brush)Application.Current.TryFindResource("ColorBrushCardLine")
             });
 
             for (var i = 0; i < ModFolder.mcFolderList.Count; i++)
@@ -173,7 +175,8 @@ public partial class PageSelectLeft : IRefreshable
                     MinPaddingRight = 30,
                     Title = folder.Name,
                     Info = folder.Location,
-                    Height = 40,
+                    Height = 34,
+                    Margin = new Thickness(3),
                     ContextMenu = contMenu,
                     Tag = folder
                 };
@@ -206,13 +209,14 @@ public partial class PageSelectLeft : IRefreshable
                 LogWrapper.Info($"[Minecraft] 有效的 Minecraft 文件夹：{folder.Name} > {folder.Location}");
             }
 
-            // 标题文本
-            ModMain.frmSelectLeft.PanList.Children.Add(new TextBlock
+            // 分组分隔线
+            ModMain.frmSelectLeft.PanList.Children.Add(new Border
             {
-                Text = Lang.Text("Select.Folder.AddOrImport"),
-                Margin = new Thickness(13, 18, 5, 4),
-                Opacity = 0.6,
-                FontSize = 12
+                Width = 1,
+                Height = 20,
+                Margin = new Thickness(8, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = (Brush)Application.Current.TryFindResource("ColorBrushCardLine")
             });
 
             // 创建新文件夹按钮

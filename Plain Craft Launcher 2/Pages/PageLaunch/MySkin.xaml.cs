@@ -19,6 +19,9 @@ public partial class MySkin
     // 皮肤储存
     private bool isChanging;
 
+    // 全身小人模式（Lumi 风格）
+    public bool FullBody { get; set; }
+
     // 点击
     private bool isSkinMouseDown;
     public ModLoader.LoaderTask<ModBase.EqualableList<string>, string> loader;
@@ -243,6 +246,8 @@ public partial class MySkin
             if (!Directory.Exists(ModBase.pathTemp + @"Cache\Skin\Head"))
                 Directory.CreateDirectory(ModBase.pathTemp + @"Cache\Skin\Head");
             completeHead.Save(cachePath, ImageFormat.Png);
+            if (FullBody)
+                RenderFullBody(image, scale);
             ModBase.Log("[Skin] 载入头像成功：" + loader.name);
         }
         catch (Exception ex)
@@ -253,6 +258,63 @@ public partial class MySkin
                 ModBase.LogLevel.Hint,
                 userSummary: Lang.Text("Launch.Skin.Load.Error.Avatar", $"{(Address ?? "null")},{loader.name}"));
         }
+    }
+
+    /// <summary>
+    ///     把皮肤贴图拼成一个正面站立的全身小人（头部/身体/四肢 + 附加层），供启动页使用。
+    /// </summary>
+    private void RenderFullBody(MyBitmap image, int texScale)
+    {
+        const int k = 5; // 每个皮肤像素放大成 5px（80×160）
+        var full = new Bitmap(16 * k, 32 * k, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(full))
+        {
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.CompositingMode = CompositingMode.SourceOver;
+
+            void Part(int tx, int ty, int tw, int th, int dx, int dy, bool flip = false)
+            {
+                var piece = image.Clip(tx * texScale, ty * texScale, tw * texScale, th * texScale);
+                if (flip) piece.RotateFlip(RotateFlipType.RotateNoneFlipX);
+                g.DrawImage(piece.pic, new Rectangle(dx * k, dy * k, tw * k, th * k));
+                piece.pic.Dispose();
+            }
+
+            var isNewFormat = image.pic.Height >= 64;
+            // 基础层
+            Part(8, 8, 8, 8, 4, 0);    // 头
+            Part(20, 20, 8, 12, 4, 8); // 身体
+            Part(44, 20, 4, 12, 0, 8); // 右臂
+            Part(4, 20, 4, 12, 4, 20); // 右腿
+            if (isNewFormat)
+            {
+                Part(36, 52, 4, 12, 12, 8); // 左臂
+                Part(20, 52, 4, 12, 8, 20); // 左腿
+            }
+            else
+            {
+                Part(44, 20, 4, 12, 12, 8, true); // 老皮肤：镜像出左臂
+                Part(4, 20, 4, 12, 8, 20, true);
+            }
+
+            // 附加层（帽子/外套/袖子/裤腿）
+            if (isNewFormat)
+            {
+                Part(40, 8, 8, 8, 4, 0);
+                Part(20, 36, 8, 12, 4, 8);
+                Part(44, 36, 4, 12, 0, 8);
+                Part(52, 52, 4, 12, 12, 8);
+                Part(4, 36, 4, 12, 4, 20);
+                Part(4, 52, 4, 12, 8, 20);
+            }
+        }
+
+        ImgFore.Source = null;
+        MyBitmap result = full;
+        ImgBack.Source = (System.Windows.Media.Imaging.BitmapSource)result;
+        ImgBack.Width = 16 * k;
+        ImgBack.Height = 32 * k;
     }
 
     private object ScaleToSize(Bitmap bitmap, int width, int height)

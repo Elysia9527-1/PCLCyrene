@@ -58,6 +58,20 @@ public partial class PageLaunchRight : IRefreshable
 
         PanHero.Visibility = Visibility.Visible;
         PanHeroScrim.Visibility = Visibility.Visible;
+
+        // 启动问候（分时问候 + 今日一句）安静地蹲在 Hero 顶部，不再弹提示框
+        var greet = PCL.Cyrene.CyreneHost.Greeting;
+        if (string.IsNullOrWhiteSpace(greet))
+        {
+            PanHeroGreet.Visibility = Visibility.Collapsed;
+            LabHeroGreet.Text = "";
+        }
+        else
+        {
+            LabHeroGreet.Text = greet;
+            PanHeroGreet.Visibility = Visibility.Visible;
+        }
+
         LabHeroKicker.Text = Lang.Text("Launch.Hero.Kicker");
         LabHeroTitle.Text = instance.Name;
         var meta = "";

@@ -857,8 +857,8 @@ public partial class PageSetupUI
                     toolsCount += 1;
                 if (!conf.ToolsTest)
                     toolsCount += 1;
-                ModMain.frmToolsLeft.PanItem.Visibility =
-                    toolsCount < 2 && !HiddenForceShow ? Visibility.Collapsed : Visibility.Visible;
+                // Lumi 风格：工具页的功能项已挪到内容区顶部横排胶囊，不再整栏隐藏
+                ModMain.frmToolsLeft.PanItem.Visibility = Visibility.Visible;
             }
 
             // 其他入口刷新

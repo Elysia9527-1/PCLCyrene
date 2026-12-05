@@ -43,7 +43,8 @@ public static class Greetings
         var greeting = TimeGreeting(hour);
         var quote = Quotes[DateTime.Now.DayOfYear % Quotes.Length];
 
-        CyreneHost.ShowToast?.Invoke($"{greeting}\n{quote}");
+        // 以前是弹提示框，会压在启动卡上；现在交给首页 Hero 安静地显示
+        CyreneHost.Greeting = $"{greeting}  {quote}";
         StartPlayWatch();
     }
 

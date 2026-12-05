@@ -6,6 +6,14 @@ namespace PCL;
 
 public class MyPageLeft : Grid
 {
+    /// <summary>
+    ///     Lumi 风格：这一页的「左栏功能」改放到内容区顶部的横排胶囊里。
+    /// </summary>
+    public bool IsHorizontalNav()
+    {
+        return this is PageDownloadLeft || this is PageSetupLeft || this is PageToolsLeft || this is PageInstanceLeft || this is PageSelectLeft;
+    }
+
     public static DependencyProperty AnimatedControlProperty =
         DependencyProperty.Register("AnimatedControl", typeof(FrameworkElement), typeof(MyPageLeft));
 

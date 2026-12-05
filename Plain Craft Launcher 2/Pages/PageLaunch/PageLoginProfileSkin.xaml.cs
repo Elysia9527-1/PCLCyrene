@@ -18,6 +18,8 @@ public partial class PageLoginProfileSkin
         BtnSkin.Click += BtnSkin_Click;
         BtnEdit.Click += BtnEdit_Click;
         BtnSelect.Click += ChangeProfile;
+        // 小人也能点：点一下开皮肤菜单
+        Skin.Click += (_, _) => OpenSkinMenu();
     }
 
     /// <summary>
@@ -26,6 +28,7 @@ public partial class PageLoginProfileSkin
     public void Reload()
     {
         ModBase.Log("[Profile] 刷新档案界面");
+        Skin.FullBody = true;
         Skin.Clear();
         var profile = ProfileService.Current ?? throw new InvalidOperationException("No profile selected.");
         if (profile.ProfileType == ProfileType.Microsoft)
@@ -72,6 +75,36 @@ public partial class PageLoginProfileSkin
     private void MenuAccountOptions_Closed(object sender, RoutedEventArgs e)
     {
         HidePanel(sender, e);
+    }
+
+    // 胶囊按钮：修改皮肤
+    private void BtnSkinChip_Click(object sender, MouseButtonEventArgs e)
+    {
+        OpenSkinMenu();
+    }
+
+    // 皮肤菜单挂在隐藏的小图标上，这里把它挪到胶囊下面弹出来
+    private void OpenSkinMenu()
+    {
+        var menu = BtnSkin.ContextMenu;
+        if (menu is null) return;
+        menu.PlacementTarget = BtnSkinChip;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.VerticalOffset = -6;
+        menu.HorizontalOffset = 0;
+        menu.IsOpen = true;
+        // 卡片贴在右下角，等菜单量出宽度后再整体挪向左侧，免得被窗口边裁掉
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (menu.ActualWidth <= 0) return;
+            menu.HorizontalOffset = BtnSkinChip.ActualWidth - menu.ActualWidth;
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    // 胶囊按钮：选择档案
+    private void BtnAccountChip_Click(object sender, MouseButtonEventArgs e)
+    {
+        ChangeProfile(sender, e);
     }
 
     // 皮肤与披风子菜单

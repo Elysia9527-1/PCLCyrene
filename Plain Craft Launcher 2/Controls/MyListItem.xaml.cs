@@ -193,7 +193,7 @@ public partial class MyListItem : IMyRadio
                 var rect = new Border
                 {
                     Name = "RectBack",
-                    CornerRadius = new CornerRadius(IsScaleAnimationEnabled || Height > 40d ? 6 : 0),
+                    CornerRadius = new CornerRadius(IsScaleAnimationEnabled || Height > 40d ? 6 : 12),
                     RenderTransform = IsScaleAnimationEnabled ? new ScaleTransform(0.8d, 0.8d) : null,
                     RenderTransformOrigin = new Point(0.5d, 0.5d),
                     BorderThickness = new Thickness(ModBase.GetWPFSize(1d)),
@@ -335,7 +335,7 @@ public partial class MyListItem : IMyRadio
         {
             field = value;
             if (_RectBack is not null)
-                RectBack.CornerRadius = new CornerRadius(value ? 6 : 0);
+                RectBack.CornerRadius = new CornerRadius(value ? 6 : 12);
         }
     } = true;
 

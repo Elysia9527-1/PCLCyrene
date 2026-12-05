@@ -41,11 +41,10 @@ public static class HintService
     {
         try
         {
-            ModMain.frmMain!.PanHint.HorizontalAlignment = HorizontalAlignment.Right;
-            ModMain.frmMain.PanHint.VerticalAlignment = VerticalAlignment.Bottom;
-
-            var extraHeight = ModMain.frmMain.PanExtraButtons.ActualHeight;
-            ModMain.frmMain.PanHint.Margin = new Thickness(0, 0, 0, extraHeight > 0 ? extraHeight + 20 : 20);
+            // 提示改成顶部居中悬浮，避开右下角的启动卡与左下角的 Hero 大字
+            ModMain.frmMain!.PanHint.HorizontalAlignment = HorizontalAlignment.Center;
+            ModMain.frmMain.PanHint.VerticalAlignment = VerticalAlignment.Top;
+            ModMain.frmMain.PanHint.Margin = new Thickness(0, 64, 0, 0);
 
             if (!HintWaiting.Any())
                 return;

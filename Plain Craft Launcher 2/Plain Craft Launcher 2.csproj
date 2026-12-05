@@ -121,4 +121,12 @@
     <ItemGroup>
         <Content Include="LICENCE" />
     </ItemGroup>
+    <!-- 精简发布体积：自包含运行时会把整套 WinForms 与 DiaSymReader 一起塞进来，
+         本项目没有任何 WinForms 引用，打单文件包前把它们剔掉（约省 26 MB） -->
+    <Target Name="DropUnusedRuntimeAssemblies" BeforeTargets="_ComputeFilesToBundle">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                                   Condition="$([System.String]::Copy('%(ResolvedFileToPublish.Filename)').StartsWith('System.Windows.Forms')) Or '%(ResolvedFileToPublish.Filename)' == 'Microsoft.DiaSymReader.Native.amd64'" />
+        </ItemGroup>
+    </Target>
 </Project>

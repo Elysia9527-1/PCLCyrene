@@ -36,6 +36,11 @@
         </Rectangle>
         <StackPanel x:Name="PanHero" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                     Margin="34,0,0,34" IsHitTestVisible="False" Visibility="Collapsed">
+            <Border x:Name="PanHeroGreet" HorizontalAlignment="Left" Margin="0,0,30,10" Visibility="Collapsed"
+                    CornerRadius="11" Background="#2EFFFFFF" BorderBrush="#3DFFFFFF" BorderThickness="1" Padding="11,4,12,5">
+                <TextBlock x:Name="LabHeroGreet" FontSize="12.5" Foreground="#FFFFFFFF" Opacity="0.95"
+                           MaxWidth="880" TextTrimming="CharacterEllipsis" />
+            </Border>
             <TextBlock x:Name="LabHeroKicker" FontSize="12" FontWeight="SemiBold"
                        Foreground="#E6FFFFFF" Opacity="0.9" Margin="3,0,0,8">
                 <TextBlock.Effect>

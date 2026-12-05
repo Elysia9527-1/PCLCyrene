@@ -11,8 +11,11 @@ public static class CyreneHost
     /// <summary>弹一个提示框：(正文, 标题, 确认后动作)。主程序启动时注入。</summary>
     public static Action<string, string, Action?>? ShowMessage { get; set; }
 
-    /// <summary>弹一条右上角小提示：(正文)。</summary>
+    /// <summary>弹一条小提示：(正文)。</summary>
     public static Action<string>? ShowToast { get; set; }
+
+    /// <summary>启动时那句问候 + 今日一句，交给首页 Hero 显示，不弹提示框。</summary>
+    public static string? Greeting { get; set; }
 
     /// <summary>安装一个 .mrpack：(文件路径)。</summary>
     public static Action<string>? InstallModpack { get; set; }
