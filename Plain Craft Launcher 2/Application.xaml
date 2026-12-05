@@ -93,7 +93,7 @@
             <SolidColorBrush x:Key="ColorBrushChromeChip">#0D000000</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushChromeHover">#0F000000</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushChromeShadow">#47000000</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrushCard">#F5FFFFFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushCard">#FBFFFFFF</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushCardLine">#12000000</SolidColorBrush>
 
             <!-- Window -->

@@ -23,7 +23,7 @@
     </Grid.RowDefinitions>
     <!-- Lumi 风格卡片底板 -->
     <Border x:Name="CardBack" Grid.ColumnSpan="6" Grid.RowSpan="5" Panel.ZIndex="-1"
-            CornerRadius="14" SnapsToDevicePixels="True" UseLayoutRounding="True"
+            CornerRadius="16" SnapsToDevicePixels="True" UseLayoutRounding="True"
             IsHitTestVisible="False"
             Background="{DynamicResource ColorBrushCard}"
             BorderBrush="{DynamicResource ColorBrushCardLine}" BorderThickness="1" />

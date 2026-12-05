@@ -268,7 +268,7 @@ public sealed partial class ThemeService
             LabColor.FromLch(tone.LForeground, alpha: 0.05).ToCatColor("ChromeChip", false),
             LabColor.FromLch(tone.LForeground, alpha: 0.06).ToCatColor("ChromeHover", false),
             LabColor.FromLch(tone.LForeground, alpha: 0.28).ToCatColor("ChromeShadow", false),
-            LabColor.FromLch(tone.LWhite, alpha: IsDarkMode ? 0.70 : 0.96).ToCatColor("Card", false),
+            LabColor.FromLch(tone.LWhite, alpha: IsDarkMode ? 0.80 : 0.985).ToCatColor("Card", false),
             LabColor.FromLch(tone.LForeground, alpha: 0.07).ToCatColor("CardLine", false)
         ];
         foreach (var c in resources) c.Apply();

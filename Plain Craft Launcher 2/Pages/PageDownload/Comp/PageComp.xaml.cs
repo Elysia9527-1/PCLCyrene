@@ -23,7 +23,7 @@ public partial class PageComp
     /// </summary>
     private void PanProjects_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var columns = Math.Clamp((int)Math.Floor(e.NewSize.Width / 430d), 1, 3);
+        var columns = Math.Clamp((int)Math.Floor(e.NewSize.Width / 340d), 1, 3);
         if (PanProjects.Columns != columns) PanProjects.Columns = columns;
     }
 
@@ -235,6 +235,9 @@ public partial class PageComp
         Loaded += PageCompControls_Inited;
         IsVisibleChanged += PageComp_IsVisibleChanged;
         InitializeComponent();
+        // 结果卡片的阴影在整块白面板里会显出灰带，这里直接关掉（#Lumi）
+        CardProjects.MainChrome.Opacity = 0d;
+        CardProjects.MainChrome.IsHitTestVisible = false;
         Load.StateChanged += Load_State;
         BtnPageFirst.Click += BtnPageFirst_Click;
         BtnPageLeft.Click += BtnPageLeft_Click;

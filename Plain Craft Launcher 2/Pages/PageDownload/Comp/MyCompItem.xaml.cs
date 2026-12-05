@@ -56,7 +56,7 @@ public partial class MyCompItem
                 ani.AddRange(new[]
                 {
                     ModAnimation.AaColor(RectBack, Border.BackgroundProperty,
-                        isMouseDown ? "ColorBrush6" : "ColorBrushBg1", time),
+                        isMouseDown ? "ColorBrushChromeHover" : "ColorBrushChromeHover", time),
                     ModAnimation.AaOpacity(RectBack, 1d - RectBack.Opacity, time,
                         ease: new ModAnimation.AniEaseOutFluent())
                 });
@@ -71,13 +71,13 @@ public partial class MyCompItem
             }
             else
             {
-                if (PanButtons is not null && _HasActionButtons)
+                if (PanButtons is not null && _HasActionButtons && !_AlwaysShowButtons)
                     ani.Add(ModAnimation.AaOpacity(PanButtons, -PanButtons.Opacity, (int)Math.Round(time * 0.4d)));
                 ani.AddRange(new[]
                 {
                     ModAnimation.AaOpacity(RectBack, -RectBack.Opacity, time),
                     ModAnimation.AaColor(RectBack, Border.BackgroundProperty,
-                        isMouseDown ? "ColorBrush6" : "ColorBrush7", time),
+                        isMouseDown ? "ColorBrushChromeHover" : "ColorBrushChromeHover", time),
                     ModAnimation.AaScaleTransform(RectBack, 0.996d - ((ScaleTransform)RectBack.RenderTransform).ScaleX,
                         time, ease: new ModAnimation.AniEaseOutFluent()),
                     ModAnimation.AaScaleTransform(RectBack, -0.196d, 1, after: true)
@@ -92,7 +92,7 @@ public partial class MyCompItem
             ModAnimation.AniStop("CompItem Color " + Uuid);
             if (_RectBack is not null)
                 RectBack.Opacity = 0d;
-            if (PanButtons is not null)
+            if (PanButtons is not null && !_AlwaysShowButtons)
                 PanButtons.Opacity = 0d;
         }
     }
@@ -241,6 +241,11 @@ public partial class MyCompItem
 
     /// <summary>右侧是否存在任意可见的操作按钮（收藏 / 下载），用于决定悬停时是否淡入按钮区。</summary>
     private bool _HasActionButtons => ShowFavoriteBtn || ShowDownloadBtn;
+
+    /// <summary>
+    ///     卡片式布局下右上角的收藏 / 快速下载按钮常驻显示（Lumi 风格）。
+    /// </summary>
+    private bool _AlwaysShowButtons;
 
     private void _UpdatePanButtons()
     {
@@ -435,9 +440,11 @@ public partial class MyCompItem
     /// </summary>
     public void ApplyCardLayout()
     {
+        _AlwaysShowButtons = true;
+        PanButtons.Opacity = 1d;
         // 根布局：三列（图标 / 内容 / 按钮）五行（头 / 描述 / 标签 / 留白 / 指标）
-        Height = 160d;
-        Margin = new Thickness(6d);
+        Height = 182d;
+        Margin = new Thickness(8d);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
 
@@ -460,11 +467,12 @@ public partial class MyCompItem
 
         // 图标
         var logoBorder = (Border)PathLogo.Parent;
-        logoBorder.Width = 44d;
-        logoBorder.Height = 44d;
+        logoBorder.Width = 42d;
+        logoBorder.Height = 42d;
         logoBorder.HorizontalAlignment = HorizontalAlignment.Left;
         logoBorder.VerticalAlignment = VerticalAlignment.Top;
-        logoBorder.Clip = new RectangleGeometry(new Rect(0d, 0d, 44d, 44d), 10d, 10d);
+        logoBorder.Margin = new Thickness(16d, 16d, 0d, 0d);
+        logoBorder.Clip = new RectangleGeometry(new Rect(0d, 0d, 42d, 42d), 11d, 11d);
         SetRow(logoBorder, 0);
         SetColumn(logoBorder, 0);
         SetRowSpan(logoBorder, 1);
@@ -473,30 +481,35 @@ public partial class MyCompItem
         // 标题与副标题（上下排）
         var titlePanel = (StackPanel)LabTitle.Parent;
         titlePanel.Orientation = Orientation.Vertical;
-        titlePanel.Margin = new Thickness(12d, 4d, 34d, 0d);
+        titlePanel.Margin = new Thickness(12d, 18d, 40d, 0d);
         titlePanel.VerticalAlignment = VerticalAlignment.Top;
         titlePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
         SetRow(titlePanel, 0);
         SetColumn(titlePanel, 1);
         SetColumnSpan(titlePanel, 2);
-        LabTitle.FontSize = 14d;
+        LabTitle.FontSize = 14.5d;
+        LabTitle.FontWeight = FontWeights.SemiBold;
+        LabTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         LabTitleRaw.FontSize = 11.5d;
         LabTitleRaw.VerticalAlignment = VerticalAlignment.Top;
-        LabTitleRaw.Margin = new Thickness(0d, 3d, 0d, 0d);
+        LabTitleRaw.Opacity = 0.72d;
+        LabTitleRaw.Margin = new Thickness(0d, 4d, 0d, 0d);
 
         // 描述：最多两行
         LabInfo.TextWrapping = TextWrapping.Wrap;
         LabInfo.TextTrimming = TextTrimming.CharacterEllipsis;
-        LabInfo.MaxHeight = 36d;
-        LabInfo.Margin = new Thickness(0d, 12d, 0d, 0d);
+        LabInfo.MaxHeight = 40d;
+        LabInfo.MinHeight = 40d;
+        LabInfo.Margin = new Thickness(16d, 14d, 16d, 0d);
         LabInfo.VerticalAlignment = VerticalAlignment.Top;
-        LabInfo.FontSize = 12d;
+        LabInfo.FontSize = 12.5d;
+        LabInfo.LineHeight = 18d;
         SetRow(LabInfo, 1);
         SetColumn(LabInfo, 0);
         SetColumnSpan(LabInfo, 3);
 
         // 标签
-        PanTags.Margin = new Thickness(0d, 8d, 0d, 0d);
+        PanTags.Margin = new Thickness(16d, 6d, 16d, 0d);
         PanTags.VerticalAlignment = VerticalAlignment.Top;
         SetRow(PanTags, 2);
         SetColumn(PanTags, 0);
@@ -504,7 +517,7 @@ public partial class MyCompItem
 
         // 底部指标：卡片窄，只留版本 / 下载量 / 更新时间，来源隐去
         var footer = (Grid)LabVersion.Parent;
-        footer.Margin = new Thickness(0d, 6d, 0d, 0d);
+        footer.Margin = new Thickness(16d, 0d, 16d, 14d);
         footer.VerticalAlignment = VerticalAlignment.Bottom;
         SetRow(footer, 4);
         SetColumn(footer, 0);
@@ -522,7 +535,7 @@ public partial class MyCompItem
         // 悬停按钮：右上角
         PanButtons.VerticalAlignment = VerticalAlignment.Top;
         PanButtons.HorizontalAlignment = HorizontalAlignment.Right;
-        PanButtons.Margin = new Thickness(0d, 4d, 0d, 0d);
+        PanButtons.Margin = new Thickness(0d, 14d, 14d, 0d);
         SetRow(PanButtons, 0);
         SetColumn(PanButtons, 2);
         SetRowSpan(PanButtons, 1);
@@ -543,7 +556,7 @@ public partial class MyCompItem
                 var rect = new Border
                 {
                     Name = "RectBack",
-                    CornerRadius = new CornerRadius(14d),
+                    CornerRadius = new CornerRadius(16d),
                     RenderTransform = new ScaleTransform(0.8d, 0.8d),
                     RenderTransformOrigin = new Point(0.5d, 0.5d),
                     BorderThickness = new Thickness(ModBase.GetWPFSize(1d)),
