@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
-using Clipboard = System.Windows.Forms.Clipboard;
 
 // Author: uye (owner of the MaaAssistantArknights team)
 // Original Source: MaaAssistantArknights project - https://github.com/MaaAssistantArknights/MaaAssistantArknights
@@ -109,20 +108,21 @@ public sealed class ClipboardInterceptor
         if (tb is null)
             return;
 
-        if (Clipboard.ContainsText())
+        if (!TryGetClipboardText(out var pasteText))
         {
-            var pasteText = Clipboard.GetText();
-
-            if (!tb.AcceptsReturn)
-                pasteText = pasteText.Replace("\r\n", " ").Replace("\r", " ")
-                    .Replace("\n", " ");
-
-            var start = tb.SelectionStart;
-
-            tb.SelectedText = pasteText;
-            tb.CaretIndex = start + pasteText.Length;
-            tb.SelectionLength = 0;
+            e.Handled = false;
+            return;
         }
+
+        if (!tb.AcceptsReturn)
+            pasteText = pasteText.Replace("\r\n", " ").Replace("\r", " ")
+                .Replace("\n", " ");
+
+        var start = tb.SelectionStart;
+
+        tb.SelectedText = pasteText;
+        tb.CaretIndex = start + pasteText.Length;
+        tb.SelectionLength = 0;
 
         e.Handled = true;
     }
@@ -163,10 +163,12 @@ public sealed class ClipboardInterceptor
         if (rtb is null)
             return;
 
-        if (!Clipboard.ContainsText())
+        if (!TryGetClipboardText(out var pasteText))
+        {
+            e.Handled = false;
             return;
+        }
 
-        var pasteText = Clipboard.GetText();
         var selection = rtb.Selection;
 
         selection.Text = pasteText;
@@ -205,8 +207,23 @@ public sealed class ClipboardInterceptor
     {
         try
         {
-            Clipboard.Clear();
             Clipboard.SetDataObject(text, true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool TryGetClipboardText(out string text)
+    {
+        text = string.Empty;
+        try
+        {
+            if (!Clipboard.ContainsText())
+                return false;
+            text = Clipboard.GetText();
             return true;
         }
         catch

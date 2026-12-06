@@ -122,21 +122,7 @@ public partial class FormMain
         // 标题栏右侧的小徽章：显示当前版本号（必须在 InitializeComponent 之后）
         try { TextVersionBadge.Text = "V" + ChangeLog.CurrentVersion; } catch { }
         Opacity = 0d;
-        try
-        {
-            Height = States.UI.WindowHeight;
-            Width = States.UI.WindowWidth;
-        }
-        catch (Exception ex) // 修复 #2019
-        {
-            ModBase.Log(
-                ex,
-                "读取窗口默认大小失败",
-                ModBase.LogLevel.Hint,
-                userSummary: Lang.Text("Main.Error.OperationFailed"));
-            Height = MinHeight + 100d;
-            Width = MinWidth + 100d;
-        }
+        ApplyAdaptiveWindowSize();
 
         // 管理员权限下文件拖拽
         if (ProcessInterop.IsAdmin())
@@ -647,6 +633,48 @@ public partial class FormMain
     ///     是否可以向注册表储存尺寸改变信息。以此避免初始化时误储存。
     /// </summary>
     public bool isSizeSaveable;
+
+    /// <summary>
+    ///     按主屏工作区自适应初始窗口大小。
+    ///     首次启动（尺寸还是出厂默认的 900×550）时按工作区的 92% 给，多少分辨率的屏幕都铺得开；
+    ///     换到更小的屏幕时，把存下来的尺寸收回可视范围，不会跑到屏幕外面。
+    /// </summary>
+    private void ApplyAdaptiveWindowSize()
+    {
+        var area = SystemParameters.WorkArea;
+        if (double.IsNaN(area.Width) || double.IsNaN(area.Height) || area.Width < 200d || area.Height < 200d)
+            area = new Rect(0d, 0d, 1280d, 720d);
+        // 留两指宽的边，别贴着屏幕沿
+        var maxWidth = Math.Max(MinWidth, area.Width - 24d);
+        var maxHeight = Math.Max(MinHeight, area.Height - 24d);
+        var adaptiveWidth = Math.Min(area.Width * 0.92d, maxWidth);
+        var adaptiveHeight = Math.Min(area.Height * 0.92d, maxHeight);
+
+        double savedWidth, savedHeight;
+        try
+        {
+            savedWidth = States.UI.WindowWidth;
+            savedHeight = States.UI.WindowHeight;
+        }
+        catch (Exception ex) // 修复 #2019
+        {
+            ModBase.Log(ex, "读取窗口默认大小失败", ModBase.LogLevel.Hint,
+                userSummary: Lang.Text("Main.Error.OperationFailed"));
+            savedWidth = 0d;
+            savedHeight = 0d;
+        }
+
+        // 还是出厂尺寸（本工程默认 900×550，上游 PCL 是 1440×900），说明从没手动调过窗口
+        var isFactoryWidth = savedWidth <= 900.5d || Math.Abs(savedWidth - 1440d) <= 1d;
+        var isFactoryHeight = savedHeight <= 550.5d || Math.Abs(savedHeight - 900d) <= 1d;
+        var isFirstRun = isFactoryWidth && isFactoryHeight;
+        var targetWidth = isFirstRun ? adaptiveWidth : savedWidth;
+        var targetHeight = isFirstRun ? adaptiveHeight : savedHeight;
+        Width = Math.Max(MinWidth, Math.Min(targetWidth, maxWidth));
+        Height = Math.Max(MinHeight, Math.Min(targetHeight, maxHeight));
+        ModBase.Log($"[Start] 窗口自适应：屏幕工作区 {area.Width:0}×{area.Height:0}，"
+                    + $"{(isFirstRun ? "首次启动" : "沿用已保存尺寸")}，取 {Width:0}×{Height:0}");
+    }
 
     private void FormMain_SizeChanged(object? sender = null, EventArgs? e = null)
     {
