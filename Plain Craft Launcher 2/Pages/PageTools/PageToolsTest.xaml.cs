@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -40,6 +40,11 @@ public partial class PageToolsTest
         #if DEBUG
         BtnCrash.Visibility = Visibility.Visible;
         #endif
+    }
+
+    private void BtnSeed_Click(object sender, MouseButtonEventArgs e)
+    {
+        new PCL.Cyrene.WindowSeedQuery { Owner = Window.GetWindow(this) }.Show();
     }
 
     private void MeLoaded()

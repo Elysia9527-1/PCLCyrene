@@ -12,4 +12,10 @@
     <ItemGroup>
         <ProjectReference Include="..\PCL.Core\PCL.Core.csproj" />
     </ItemGroup>
+    <ItemGroup>
+      <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    </ItemGroup>
+    <ItemGroup>
+      <EmbeddedResource Include="SeedQuery\page-i18n.json" />
+    </ItemGroup>
 </Project>
