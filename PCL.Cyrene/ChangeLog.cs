@@ -11,11 +11,12 @@ namespace PCL.Cyrene;
 public static class ChangeLog
 {
     /// <summary>当前版本号（每次发版改这里）</summary>
-    public const string CurrentVersion = "1.20.7";
+    public const string CurrentVersion = "1.20.8";
 
     private static readonly (string Version, string Notes)[] Entries =
     [
-        ("1.20.7", "· 正式版：种子地图（工具箱 → 种子查询）从测试版转为正式功能——填种子、挑版本，Chunkbase 的地形图直接嵌在窗口里，不用跳浏览器\n· 地图按窗口钉死尺寸并自动校正，详情面板开合、换维度、拉窗口都不会被页面边距挤出一条浅蓝带，四边干净铺满\n· 坐标不再丢：从地图视图直接反算光标坐标，页脚 chip 与右侧面板「光标位置」同步跟随，下界、末地一样有\n· 界面瘦身：撤掉顶部「地图图层」（结构/矿物/地下）与页脚多余文字按钮，只留要素开关与「显示网格」\n· Chunkbase 自己的弹层做了汉化：地图视图（主世界/下界/末地、生物群系/高度/洞穴/气候）、结构搜索面板；结构名保留英文并在后面标中文，新弹出的层会持续翻译\n· 右侧常驻详情面板：种子/版本/维度、地图中心、光标坐标、一键复制 /tp 与 /seed、带名字的标记（存本机、可勾完成、按维度统计）、从存档读种子\n· 汉化词条外置成 SeedQuery\\page-i18n.json，以后改翻译不用动代码"),
+        ("1.20.8", "· 回来看看更新了：设置 → 软件更新 新增「检查更新」按钮，点一下同时问 Gitee（国内）和 GitHub Releases 有没有新版，同版本优先国内 Gitee\n· 国内仓库：gitee.com/ggoidzuuen/pcl-cryene，GitHub 仓库：github.com/Elysia9527-1/PCLCyrene\n· 打开启动器会自动在后台查一次更新，发现新版本就弹出一张粉色的更新弹窗——版本对比、完整更新日志、开源渠道 / Mirror酱 两个下载通道都在里面\n· 更新弹窗直接下载更新包（Gitee 优先，失败自动回退 GitHub），校验 SHA256，关掉启动器后自己覆盖安装再打开；也可以点「手动下载」去 Releases 页面自己拿\n· 不想自动检查就在 PCL\\auto-update.cfg 里写 off（默认开启；设置页也有开关）"),
+        ("1.20.7", "· 正式版：种子地图（工具箱 → 种子查询）从测试版转为正式功能——填种子、挑版本，Chunkbase 的地形图直接嵌在窗口里，不用跳浏览器\n· 地图按窗口钉死尺寸并自动校正，详情面板开合、换维度、拉窗口都不会被页面边距挤出一条浅蓝带，四边干净铺满\n· 坐标不再丢：从地图视图直接反算光标坐标，页脚 chip 与右侧面板「光标位置」同步跟随，下界、末地一样有\n· 界面瘦身：撤掉顶部「地图图层」（结构/矿物/地下）与页脚多余文字按钮，只留要素开关与「显示网格」\n· Chunkbase 自己的弹层做了汉化：地图视图（主世界/下界/末地、生物群系/高度/洞穴/气候）、结构搜索面板；结构名保留英文并在后面标中文，新弹出的层会持续翻译\n· 右侧常驻详情面板：种子/版本/维度、地图中心、光标坐标、一键复制 /tp 与 /seed、带名字的标记（存本机、可勾完成、按维度统计）、从存档读种子\n· 汉化词条外置成 SeedQuery\\page-i18n.json，以后改翻译不用动代码；也能在安装目录 PCL\\seed-i18n.json 放一份同格式词条盖掉内嵌那份，改完重启就生效"),
         ("1.20.7-beta.9", "· 种子地图瘦身：顶部「地图图层」那排（结构 / 矿物 / 地下）撤掉，只留村庄、要塞、沉船这些要素开关；页脚那一排文字按钮也只剩「显示网格」，缩放和坐标还在\n· Chunkbase 自己的弹层做了汉化：地图视图里的主世界 / 下界 / 末地、生物群系 / 高度 / 洞穴 / 气候，还有结构搜索面板里的「搜索结构或群系…」「最近用过」「结构」\n· 结构名保留英文并在后面标中文（Shipwreck 沉船、Buried Treasure 埋藏的宝藏、Ancient City 远古城市……），既能对着英文找，也不会影响点选\n· 新弹出来的层会持续翻译，不用刷新"),
         ("1.20.7-beta.8", "· 地图真正铺满了：地图容器改成按窗口尺寸钉死的一整块，详情面板开合、换维度、拉窗口都不会再被页面自己的边距挤出一条浅蓝带，每 0.9 秒自动校一次\n· 坐标不再丢：Chunkbase 那行读数其实是画在刻度条画布上的，之前为了清爽把刻度条收掉了，读数也跟着没了。现在从 OpenLayers 实例里直接反算光标坐标，页脚左侧固定显示「X … Z …」\n· 下界、末地一样有坐标——反算走的是视图投影，不分维度\n· 刻度条收掉以后四边干净，只剩地图本体；光标移出地图时页脚会退回「把鼠标移到地图上」"),
         ("1.20.7-beta.7", "· 加载过程看得见了：占位页会实时写「已等 1.8 秒」，卡住的时候知道它还在努力\n· 地图没画出来不再退回去露 Chunkbase 官网首页：占位页给出「重试」和「在浏览器里打开」两颗按钮，网络好了点一下接着来\n· 深度只在本地重新压一层遮罩，不再为了换个深度整页重拉一次地图\n· 窗口大小和详情面板的开合记在本机，下次打开还是上次那个样子\n· Esc 直接关窗（覆盖层开着就先关覆盖层）；地图没出来时点图层按钮会提示等一等，不再静默没反应\n· 光标坐标每秒探一次并缓存命中的节点，面板收起时干脆不探；底部那条浅蓝留边彻底推出可视区"),
@@ -156,6 +157,30 @@ public static class ChangeLog
             sb.AppendLine();
         }
 
+        return sb.ToString().TrimEnd();
+    }
+
+
+    /// <summary>
+    /// 取比 baseVersion 更新的本地更新记录（用于更新弹窗里的更新日志）。
+    /// </summary>
+    public static string NotesAfter(string? baseVersion)
+    {
+        if (string.IsNullOrWhiteSpace(baseVersion)) return "";
+        Version? b;
+        if (!Version.TryParse(baseVersion.Trim().TrimStart('v', 'V').Split('-')[0], out b))
+            return "";
+
+        var sb = new System.Text.StringBuilder();
+        foreach (var (version, notes) in Entries)
+        {
+            Version? v;
+            if (!Version.TryParse(version.Trim().TrimStart('v', 'V').Split('-')[0], out v)) continue;
+            if (v <= b) break;
+            sb.AppendLine($"【CCL V{version}】");
+            sb.AppendLine(notes);
+            sb.AppendLine();
+        }
         return sb.ToString().TrimEnd();
     }
 

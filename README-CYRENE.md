@@ -20,6 +20,8 @@
 见 [Releases](https://github.com/Elysia9527-1/PCLCyrene/releases)：
 CyreneLauncher-Setup.exe（安装包）、CyreneLauncher-Update.zip（更新包）。
 
+国内源码镜像：[gitee.com/ggoidzuuen/pcl-cryene](https://gitee.com/ggoidzuuen/pcl-cryene)；启动器内检查更新会同时查询 Gitee 与 GitHub，下载时 Gitee 优先、失败自动回退 GitHub。
+
 ## 结构
 
 `

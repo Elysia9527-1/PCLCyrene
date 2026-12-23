@@ -9,9 +9,27 @@
         <StackPanel x:Name="PanMain" Margin="25,25,25,10">
             <local:MyCard Height="Auto" Margin="0,0,0,15">
                 <StackPanel Margin="20,15,20,15">
+                    <TextBlock FontWeight="SemiBold" Text="在线更新" />
+                    <TextBlock Margin="0,6,0,12" Opacity="0.7" TextWrapping="Wrap"
+                               Text="从 Gitee（国内）和 GitHub Releases 检查新版本；发现更新会弹出更新窗，在里面直接下载并校验 SHA256，下载时 Gitee 优先、失败自动回退 GitHub。" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <local:MyButton x:Name="BtnCheckOnline" Height="30" Width="160" HorizontalAlignment="Left"
+                                        Text="检查更新" ColorType="Highlight" Click="BtnCheckOnline_Click" />
+                        <local:MyCheckBox x:Name="CheckAutoUpdate" Grid.Column="2" Height="30" VerticalAlignment="Center"
+                                          Text="启动时自动检查更新" Change="CheckAutoUpdate_Change" />
+                    </Grid>
+                </StackPanel>
+            </local:MyCard>
+            <local:MyCard Height="Auto" Margin="0,0,0,15">
+                <StackPanel Margin="20,15,20,15">
                     <TextBlock FontWeight="SemiBold" Text="从本地更新包更新" />
                     <TextBlock Margin="0,6,0,12" Opacity="0.7" TextWrapping="Wrap"
-                               Text="选一个 zip 更新包，启动器会自己关掉、覆盖安装，然后再重新打开。\n\n更新包在官网或 GitHub Releases 下载。" />
+                               Text="选一个 zip 更新包，启动器会自己关掉、覆盖安装，然后再重新打开。&#10;&#10;更新包在 Gitee / GitHub Releases 下载。" />
                     <local:MyButton x:Name="BtnLocalUpdate" Height="30" Width="160" HorizontalAlignment="Left"
                                     Text="选择更新包…" Click="BtnLocalUpdate_Click" />
                 </StackPanel>
@@ -108,6 +126,8 @@
             <local:MyCard Margin="0,15" Title="同一个出处">
                 <StackPanel Margin="20,40,20,15">
                     <TextBlock Text="安装包和更新包由同一次构建产出（build-and-package.ps1），内容完全一致——装哪个都一样，只是安装包会建快捷方式。" TextWrapping="Wrap" />
+                    <TextBlock Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
+                               Text="源码仓库：国内 gitee.com/ggoidzuuen/pcl-cryene · GitHub github.com/Elysia9527-1/PCLCyrene" />
                 </StackPanel>
             </local:MyCard>
             <local:MyCard Margin="0,15" Title="更新历史">

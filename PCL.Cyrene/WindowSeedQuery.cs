@@ -76,6 +76,7 @@ public class WindowSeedQuery : Window
     private readonly System.Collections.Generic.List<SeedMarker> _markers = new();
     private DispatcherTimer _hoverTimer;
     private readonly TextBlock _mapCoord = new();
+    private bool _i18nLogged;
     private bool _hoverIn;
     private double _hoverFx;
     private double _hoverFy;
@@ -1719,6 +1720,11 @@ public class WindowSeedQuery : Window
         try
         {
             await _web.CoreWebView2.ExecuteScriptAsync(TranslateScript);
+            if (!_i18nLogged)
+            {
+                _i18nLogged = true;
+                Log("i18n " + PageI18n.Source + " " + PageI18n.Count + " " + PageI18n.Diag + " " + PageI18n.ExternalFile);
+            }
         }
         catch
         {

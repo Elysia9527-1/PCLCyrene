@@ -87,6 +87,8 @@ public partial class Application
                     // 问候是启动后 900ms 才生成的，Hero 早就画完了，这里补一次刷新
                     try { ModMain.frmLaunchRight?.RefreshHero(); } catch { }
                     CrashWatch.CheckAndShow();
+                    // 启动后台检查更新：发现新版才弹窗，静默失败
+                    _ = CyreneUpdater.CheckSilentlyAsync();
                 };
                 timer.Start();
             }

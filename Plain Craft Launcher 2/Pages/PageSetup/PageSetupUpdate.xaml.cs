@@ -72,6 +72,7 @@ public partial class PageSetupUpdate
     {
         ModAnimation.AniBeginControl();
         TextMirrorCDK.Password = Config.Update.MirrorChyanKey;
+        CheckAutoUpdate.Checked = CyreneUpdater.AutoUpdateEnabled;
 
         ComboSystemUpdateChannel.SelectedIndex = (int)Config.Update.UpdateChannel;
         ComboSystemUpdateMode.SelectedIndex = (int)Config.Update.UpdateMode;
@@ -115,8 +116,9 @@ public partial class PageSetupUpdate
     {
         if (UpdateManager.LocalUpdateOnly)
         {
+            // 本地更新模式下隐藏旧的在线检查卡，在线检查由上方「在线更新」卡片负责
             CardUpdate.Visibility = Visibility.Collapsed;
-            CardCheck.Visibility = Visibility.Visible;
+            CardCheck.Visibility = Visibility.Collapsed;
             TextCurrentDesc.Text = "已是最新版本（本地更新模式）";
             BtnCheckAgain.IsEnabled = true;
             return;
@@ -344,6 +346,17 @@ public partial class PageSetupUpdate
     {
         var window = new WindowHistory { };
         window.ShowDialog();
+    }
+
+    private void BtnCheckOnline_Click(object sender, MouseButtonEventArgs e)
+    {
+        _ = CyreneUpdater.CheckAsync();
+    }
+
+    private void CheckAutoUpdate_Change(object senderRaw, bool user)
+    {
+        if (senderRaw is MyCheckBox box)
+            CyreneUpdater.AutoUpdateEnabled = box.Checked == true;
     }
 
 }
