@@ -1,17 +1,22 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace PCL.Cyrene;
 
 /// <summary>
-/// 发现新版本的更新弹窗：版本对比 + 更新日志 + 双下载通道（开源渠道 / Mirror酱）。
+/// 发现新版本的更新弹窗：昔涟插画头部 + 版本对比 + 更新日志 + 两个独立下载通道（GitHub / Gitee）。
 /// </summary>
 public class WindowUpdateDialog : Window
 {
@@ -19,19 +24,22 @@ public class WindowUpdateDialog : Window
     private readonly TextBlock _status;
     private readonly ProgressBar _bar;
     private readonly Button _btnGitHub;
-    private readonly Button _btnMirror;
+    private readonly Button _btnGitee;
 
     private static readonly Brush Pink = new SolidColorBrush(Color.FromRgb(0xF4, 0x6A, 0xA8));
     private static readonly Brush PinkDeep = new SolidColorBrush(Color.FromRgb(0xB4, 0x57, 0x8A));
     private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0x3A, 0x2D, 0x34));
     private static readonly Brush Sub = new SolidColorBrush(Color.FromRgb(0x9A, 0x8A, 0x92));
+    private static readonly Brush CardBorder = new SolidColorBrush(Color.FromRgb(0xF0, 0xDE, 0xE8));
+    private static readonly Brush CardBorderHot = new SolidColorBrush(Color.FromRgb(0xF4, 0xA6, 0xCC));
 
     public WindowUpdateDialog(CyreneUpdater.Feed feed)
     {
         _feed = feed;
         Title = "发现新版本 · 昔涟";
-        Width = 620;
-        Height = 672;
+        var work = SystemParameters.WorkArea;
+        Width = 640;
+        Height = Math.Min(720, work.Height - 32);
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -42,7 +50,7 @@ public class WindowUpdateDialog : Window
 
         var root = new Border
         {
-            CornerRadius = new CornerRadius(22),
+            CornerRadius = new CornerRadius(24),
             Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xFC, 0xFE)),
             BorderBrush = new SolidColorBrush(Color.FromRgb(0xF3, 0xDC, 0xE8)),
             BorderThickness = new Thickness(1),
@@ -55,75 +63,181 @@ public class WindowUpdateDialog : Window
         Content = root;
 
         var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(148) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(206) });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.Child = grid;
 
-        // ---------- 头部 ----------
+        // ---------- 头部：昔涟插画 + 头像 ----------
         var header = new Border
         {
-            CornerRadius = new CornerRadius(22, 22, 0, 0),
-            ClipToBounds = true,
+            CornerRadius = new CornerRadius(24, 24, 0, 0),
             Background = new LinearGradientBrush(
-                Color.FromRgb(0xFF, 0xF3, 0xFA), Color.FromRgb(0xFF, 0xE3, 0xF1), new Point(0, 0), new Point(0, 1))
+                Color.FromRgb(0xFF, 0xF2, 0xFA), Color.FromRgb(0xFF, 0xE0, 0xEF), new Point(0, 0), new Point(1, 1))
         };
         grid.Children.Add(header);
+
         var hgrid = new Grid();
         header.Child = hgrid;
+        hgrid.SizeChanged += (_, _) =>
+        {
+            if (hgrid.ActualWidth > 0 && hgrid.ActualHeight > 0)
+                hgrid.Clip = TopRoundedRect(hgrid.ActualWidth, hgrid.ActualHeight, 24);
+        };
 
-        // 右上角装饰
-        var deco = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
+        var art = LoadPackedImage("Images/cyrene-bg.jpg", "Images/cyrene-bg.png");
+        if (art is not null)
+        {
+            // 取插画右侧偏上的一块（人物所在区域），UniformToFill 铺满头部
+            var artBrush = new ImageBrush(art)
+            {
+                Stretch = Stretch.UniformToFill,
+                ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
+                Viewbox = new Rect(0.28, 0.06, 0.72, 0.48),
+                Opacity = 0.92
+            };
+            hgrid.Children.Add(new Rectangle { Fill = artBrush, IsHitTestVisible = false });
+        }
+
+        // 左浅右透的粉白渐变，保证左侧文字清晰、右侧插画透出
+        hgrid.Children.Add(new Rectangle
+        {
+            IsHitTestVisible = false,
+            Fill = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 0),
+                GradientStops =
+                {
+                    new GradientStop(Color.FromArgb(0xFF, 0xFF, 0xF9, 0xFC), 0.0),
+                    new GradientStop(Color.FromArgb(0xE6, 0xFF, 0xF4, 0xFA), 0.36),
+                    new GradientStop(Color.FromArgb(0x66, 0xFF, 0xEE, 0xF7), 0.68),
+                    new GradientStop(Color.FromArgb(0x1A, 0xFF, 0xE2, 0xF1), 1.0)
+                }
+            }
+        });
+
+        // 底部渐隐到正文底色
+        hgrid.Children.Add(new Rectangle
+        {
+            IsHitTestVisible = false,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Height = 74,
+            Fill = new LinearGradientBrush(
+                Color.FromArgb(0x00, 0xFF, 0xFC, 0xFE), Color.FromArgb(0xFF, 0xFF, 0xFC, 0xFE),
+                new Point(0, 0), new Point(0, 1))
+        });
+
+        // 装饰层：星屑 + 头像外的涟漪圈
+        var deco = new Canvas { IsHitTestVisible = false };
         hgrid.Children.Add(deco);
-        deco.Children.Add(new Ellipse
+
+        var ring = new Ellipse
         {
-            Width = 170, Height = 170, Fill = new SolidColorBrush(Color.FromArgb(0x55, 0xF7, 0xA8, 0xCF)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x66, 0xE8, 0x7C, 0xB4)), StrokeThickness = 1.4,
-            StrokeDashArray = new DoubleCollection { 6, 5 }
-        });
-        Canvas.SetLeft(deco.Children[^1], 480);
-        Canvas.SetTop(deco.Children[^1], -66);
-        deco.Children.Add(new Ellipse
-        {
-            Width = 90, Height = 90, Fill = new SolidColorBrush(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x55, 0xF2, 0x9B, 0xC8)), StrokeThickness = 1.2
-        });
-        Canvas.SetLeft(deco.Children[^1], 512);
-        Canvas.SetTop(deco.Children[^1], 18);
-        foreach (var (ch, x, y, sz, br) in new (string, double, double, double, Brush)[]
+            Width = 136, Height = 136,
+            Stroke = new SolidColorBrush(Color.FromArgb(0x77, 0xF2, 0x9B, 0xC8)),
+            StrokeThickness = 1.3,
+            StrokeDashArray = new DoubleCollection { 4, 4 }
+        };
+        Canvas.SetLeft(ring, 483);
+        Canvas.SetTop(ring, -7);
+        deco.Children.Add(ring);
+
+        foreach (var (ch, x, y, sz, color) in new (string, double, double, double, Color)[]
                  {
-                     ("✦", 470, 26, 18, Pink),
-                     ("❄", 556, 60, 20, new SolidColorBrush(Color.FromRgb(0xE2, 0x8A, 0xBD))),
-                     ("✧", 528, 96, 14, new SolidColorBrush(Color.FromRgb(0xF2, 0x9B, 0xC8))),
-                     ("❅", 590, 20, 16, new SolidColorBrush(Color.FromRgb(0xF2, 0x9B, 0xC8))),
+                     ("✦", 470, 96, 17, Color.FromRgb(0xF4, 0x6A, 0xA8)),
+                     ("✧", 482, 16, 12, Color.FromRgb(0xF2, 0x9B, 0xC8)),
+                     ("❅", 474, 150, 15, Color.FromRgb(0xE2, 0x8A, 0xBD)),
+                     ("✦", 610, 148, 12, Color.FromRgb(0xF2, 0x9B, 0xC8)),
+                     ("·", 448, 54, 22, Color.FromArgb(0xAA, 0xF4, 0x6A, 0xA8))
                  })
         {
-            var sp = new TextBlock { Text = ch, FontSize = sz, Foreground = br };
+            var sp = new TextBlock { Text = ch, FontSize = sz, Foreground = new SolidColorBrush(color) };
             Canvas.SetLeft(sp, x);
             Canvas.SetTop(sp, y);
             deco.Children.Add(sp);
         }
 
+        // 昔涟头像（取启动器图标里的昔涟头像）
+        var avatarImg = LoadPackedImage("Images/icon.png");
+        var avatar = new Border
+        {
+            Width = 74,
+            Height = 74,
+            CornerRadius = new CornerRadius(37),
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(3),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 24, 52, 0),
+            Effect = new DropShadowEffect
+            {
+                BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.28,
+                Color = Color.FromRgb(0xC0, 0x5C, 0x90)
+            }
+        };
+        if (avatarImg is not null)
+        {
+            avatar.Background = new ImageBrush(avatarImg) { Stretch = Stretch.UniformToFill };
+        }
+        else
+        {
+            avatar.Background = Pink;
+            avatar.Child = new TextBlock
+            {
+                Text = "昔", FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+        hgrid.Children.Add(avatar);
+
+        // 头像下的小签名
+        hgrid.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF)),
+            Padding = new Thickness(8, 2, 8, 3),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 106, 58, 0),
+            Child = new TextBlock
+            {
+                Text = "昔涟 ♪", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = PinkDeep
+            }
+        });
+
+        // 左侧标题区
+        var hero = new StackPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(30, 20, 0, 0)
+        };
+        hero.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xF2, 0xB6, 0xD4)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(9, 3, 9, 3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new TextBlock
+            {
+                Text = "PCL 昔涟版 · 新版本通知", FontSize = 10.5, FontWeight = FontWeights.SemiBold,
+                Foreground = PinkDeep
+            }
+        });
+
         var title = new TextBlock
         {
-            Text = "发现新版本",
-            FontSize = 30,
-            FontWeight = FontWeights.Bold,
-            Foreground = Ink,
-            Margin = new Thickness(30, 24, 0, 0),
-            VerticalAlignment = VerticalAlignment.Top,
-            HorizontalAlignment = HorizontalAlignment.Left
+            FontSize = 29, FontWeight = FontWeights.Bold, Foreground = Ink, Margin = new Thickness(0, 8, 0, 0)
         };
-        hgrid.Children.Add(title);
+        title.Inlines.Add(new Run("发现新版本"));
+        title.Inlines.Add(new Run("♪") { Foreground = Pink, FontSize = 21, FontWeight = FontWeights.Bold });
+        hero.Children.Add(title);
 
         // 版本胶囊
-        var verRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(30, 82, 0, 0),
-            VerticalAlignment = VerticalAlignment.Top,
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
+        var verRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         verRow.Children.Add(Pill("v" + ChangeLog.CurrentVersion, false));
         verRow.Children.Add(new TextBlock
         {
@@ -131,15 +245,24 @@ public class WindowUpdateDialog : Window
             Foreground = PinkDeep, FontSize = 13
         });
         verRow.Children.Add(Pill("v" + _feed.Version, true));
-        hgrid.Children.Add(verRow);
+        hero.Children.Add(verRow);
 
-        var close = new Button
+        hero.Children.Add(new TextBlock
         {
-            Content = "✕", Width = 30, Height = 30, FontSize = 12, Foreground = Sub,
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 14, 14, 0), Cursor = Cursors.Hand
-        };
+            Text = "昔涟把新的版本收好啦，选一条顺手的通道带它回家吧♪",
+            FontSize = 11.5, Foreground = PinkDeep,
+            Margin = new Thickness(0, 9, 0, 0), MaxWidth = 400, TextWrapping = TextWrapping.Wrap
+        });
+        hgrid.Children.Add(hero);
+
+        var close = ChannelButton("✕", new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)),
+            PinkDeep, Brushes.Transparent, FontWeights.Normal, 14);
+        close.Width = 28;
+        close.Height = 28;
+        close.FontSize = 11.5;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.VerticalAlignment = VerticalAlignment.Top;
+        close.Margin = new Thickness(0, 12, 12, 0);
         close.Click += (_, _) => Close();
         hgrid.Children.Add(close);
 
@@ -148,36 +271,57 @@ public class WindowUpdateDialog : Window
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(26, 14, 26, 0)
+            Margin = new Thickness(26, 10, 20, 0)
         };
         Grid.SetRow(scroll, 1);
         grid.Children.Add(scroll);
 
-        var body = new StackPanel();
+        var body = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
         scroll.Content = body;
 
         var logCount = CountLogSections();
-        var logHead = new StackPanel { Orientation = Orientation.Horizontal };
-        logHead.Children.Add(new TextBlock
+        var logHead = new Grid();
+        logHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        logHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var logLeft = new StackPanel { Orientation = Orientation.Horizontal };
+        logLeft.Children.Add(new Border
         {
-            Text = "更新日志 |·ω·)", FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Ink
+            Width = 4, Height = 16, CornerRadius = new CornerRadius(2), Background = Pink,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0)
         });
-        logHead.Children.Add(new TextBlock
+        logLeft.Children.Add(new TextBlock
         {
-            Text = $"已加载 {logCount} 份版本更新记录", FontSize = 11, Foreground = Sub,
-            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 0, 2)
+            Text = "更新日志", FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = Ink,
+            VerticalAlignment = VerticalAlignment.Center
         });
+        logLeft.Children.Add(new TextBlock
+        {
+            Text = " ·ω·)", FontSize = 12, Foreground = PinkDeep,
+            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 1)
+        });
+        Grid.SetColumn(logLeft, 0);
+        logHead.Children.Add(logLeft);
+
+        var logRight = new TextBlock
+        {
+            Text = $"已加载 {logCount} 份更新记录", FontSize = 10.5, Foreground = Sub,
+            VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+        Grid.SetColumn(logRight, 1);
+        logHead.Children.Add(logRight);
         body.Children.Add(logHead);
 
         var notesBox = new Border
         {
-            Margin = new Thickness(0, 10, 0, 0),
-            CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF9, 0xFC)),
+            Margin = new Thickness(0, 8, 0, 0),
+            CornerRadius = new CornerRadius(14),
+            Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF8, 0xFC)),
             BorderBrush = new SolidColorBrush(Color.FromRgb(0xF5, 0xE3, 0xEC)),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(14, 10, 14, 10),
-            Height = 190
+            Padding = new Thickness(14, 10, 12, 10),
+            Height = 186
         };
         var notesText = new TextBlock
         {
@@ -197,25 +341,41 @@ public class WindowUpdateDialog : Window
         notesBox.Child = notesScroll;
         body.Children.Add(notesBox);
 
-        // 开源渠道：国内 Gitee 优先，失败自动回退 GitHub
+        body.Children.Add(new TextBlock
+        {
+            Text = "「慢慢来，更新好了，人家就在新版本里等你♪」",
+            FontSize = 10.8, Foreground = PinkDeep, Opacity = 0.78,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 6, 2, 0)
+        });
+
+        // 通道一：GitHub Releases
+        var ghReady = !string.IsNullOrWhiteSpace(_feed.GitHubUpdateUrl);
         _btnGitHub = ChannelButton("立即更新", Pink, Brushes.White, Brushes.Transparent);
         _btnGitHub.Click += OnGitHubUpdate;
-        var openSub = !string.IsNullOrWhiteSpace(_feed.GiteeUpdateUrl)
-            ? "国内 Gitee 优先，失败自动回退 GitHub"
-            : "直接从 GitHub 下载并更新";
-        body.Children.Add(ChannelCard("源", new SolidColorBrush(Color.FromRgb(0xF7, 0xF1, 0xF4)),
-            "开源渠道", openSub, _btnGitHub, out var _unused1));
+        _btnGitHub.IsEnabled = ghReady;
+        body.Children.Add(ChannelCard("GH",
+            new LinearGradientBrush(Color.FromRgb(0x46, 0x4E, 0x5C), Color.FromRgb(0x24, 0x29, 0x2F),
+                new Point(0, 0), new Point(0, 1)),
+            "GitHub Releases", "海外",
+            ghReady
+                ? "从 GitHub 官方 Release 下载更新包 · 海外线路，国内可能慢一点"
+                : "这个版本还没有上传 GitHub 更新包，可以试试右边的 Gitee",
+            _btnGitHub));
 
-        // Mirror酱
-        var hasCdk = !string.IsNullOrWhiteSpace(CyreneUpdater.MirrorCdk);
-        _btnMirror = ChannelButton("立即更新", Pink, Brushes.White, Brushes.Transparent);
-        _btnMirror.Click += OnMirrorUpdate;
-        body.Children.Add(ChannelCard("⚡", new SolidColorBrush(Color.FromRgb(0xFF, 0xEC, 0xF5)),
-            "Mirror酱 服务 ⚡",
-            hasCdk
-                ? "Mirror酱 用户可以通过 CDK 高速更新（支持任意版本间增量更新）"
-                : "还没填 Mirror酱 CDK，去「设置 → 软件更新」填一下（支持任意版本间增量更新）",
-            _btnMirror, out var _unused2));
+        // 通道二：Gitee 仓库
+        var giteeReady = !string.IsNullOrWhiteSpace(_feed.GiteeUpdateUrl);
+        _btnGitee = ChannelButton("立即更新", Pink, Brushes.White, Brushes.Transparent);
+        _btnGitee.Click += OnGiteeUpdate;
+        _btnGitee.IsEnabled = giteeReady;
+        body.Children.Add(ChannelCard("G",
+            new LinearGradientBrush(Color.FromRgb(0xE2, 0x47, 0x4B), Color.FromRgb(0xC7, 0x1D, 0x23),
+                new Point(0, 0), new Point(0, 1)),
+            "Gitee 仓库", "国内",
+            giteeReady
+                ? "从 Gitee 仓库下载更新包 · 国内线路，下载更快"
+                : "这个版本还没有上传 Gitee 更新包，可以试试左边的 GitHub",
+            _btnGitee));
 
         // 进度
         _bar = new ProgressBar
@@ -240,7 +400,7 @@ public class WindowUpdateDialog : Window
         body.Children.Add(_status);
 
         // ---------- 底部 ----------
-        var footer = new Grid { Margin = new Thickness(26, 4, 26, 22) };
+        var footer = new Grid { Margin = new Thickness(26, 8, 30, 20) };
         footer.ColumnDefinitions.Add(new ColumnDefinition());
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         footer.ColumnDefinitions.Add(new ColumnDefinition());
@@ -285,6 +445,65 @@ public class WindowUpdateDialog : Window
         return n;
     }
 
+    private static Geometry TopRoundedRect(double w, double h, double r)
+    {
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+        {
+            ctx.BeginFigure(new Point(0, r), true, true);
+            ctx.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+            ctx.LineTo(new Point(w - r, 0), true, false);
+            ctx.ArcTo(new Point(w, r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+            ctx.LineTo(new Point(w, h), true, false);
+            ctx.LineTo(new Point(0, h), true, false);
+        }
+        geo.Freeze();
+        return geo;
+    }
+
+    /// <summary>从主程序资源里取昔涟插画 / 头像，取不到返回 null（界面有兜底色）。</summary>
+    private static BitmapImage? LoadPackedImage(params string[] files)
+    {
+        var names = new List<string>();
+        var entry = Assembly.GetEntryAssembly();
+        if (entry?.GetName().Name is { Length: > 0 } entryName) names.Add(entryName);
+        names.Add("Cyrene Craft Launcher");
+        names.Add("Plain Craft Launcher 2");
+
+        foreach (var name in names)
+        {
+            foreach (var file in files)
+            {
+                try
+                {
+                    var img = new BitmapImage();
+                    img.BeginInit();
+                    img.UriSource = new Uri($"pack://application:,,,/{name};component/{file}", UriKind.Absolute);
+                    img.CacheOption = BitmapCacheOption.OnLoad;
+                    img.EndInit();
+                    if (img.PixelWidth > 0) return img;
+                }
+                catch { }
+            }
+        }
+
+        foreach (var file in files)
+        {
+            try
+            {
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.UriSource = new Uri(file, UriKind.Relative);
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.EndInit();
+                if (img.PixelWidth > 0) return img;
+            }
+            catch { }
+        }
+
+        return null;
+    }
+
     private static Border Pill(string text, bool hot)
     {
         return new Border
@@ -302,19 +521,21 @@ public class WindowUpdateDialog : Window
         };
     }
 
-    private static Border ChannelCard(string glyph, Brush glyphBg, string title, string sub,
-        Button action, out object unused)
+    private static Border ChannelCard(string badge, Brush badgeBg, string title, string tag, string sub,
+        Button action)
     {
-        unused = null!;
         var card = new Border
         {
-            Margin = new Thickness(0, 14, 0, 0),
-            Padding = new Thickness(14, 12, 14, 12),
-            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(0, 12, 0, 0),
+            Padding = new Thickness(12, 11, 12, 11),
+            CornerRadius = new CornerRadius(16),
             Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xEF, 0xDF, 0xE7)),
+            BorderBrush = CardBorder,
             BorderThickness = new Thickness(1)
         };
+        card.MouseEnter += (_, _) => card.BorderBrush = CardBorderHot;
+        card.MouseLeave += (_, _) => card.BorderBrush = CardBorder;
+
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
@@ -324,12 +545,12 @@ public class WindowUpdateDialog : Window
 
         var icon = new Border
         {
-            Width = 40, Height = 40, CornerRadius = new CornerRadius(20),
-            Background = glyphBg,
+            Width = 42, Height = 42, CornerRadius = new CornerRadius(21),
+            Background = badgeBg,
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = glyph, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = PinkDeep,
+                Text = badge, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             }
         };
@@ -337,7 +558,24 @@ public class WindowUpdateDialog : Window
         g.Children.Add(icon);
 
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Ink });
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Ink
+        });
+        titleRow.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(7),
+            Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF0, 0xF7)),
+            Padding = new Thickness(6, 1, 6, 2),
+            Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = tag, FontSize = 10, Foreground = PinkDeep, FontWeight = FontWeights.SemiBold
+            }
+        });
+        texts.Children.Add(titleRow);
         texts.Children.Add(new TextBlock
         {
             Text = sub, FontSize = 11.5, Foreground = Sub, Margin = new Thickness(0, 3, 0, 0),
@@ -401,85 +639,33 @@ public class WindowUpdateDialog : Window
 
     private void SetBusy(bool busy)
     {
-        _btnGitHub.IsEnabled = !busy;
-        _btnMirror.IsEnabled = !busy;
+        _btnGitHub.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_feed.GitHubUpdateUrl);
+        _btnGitee.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_feed.GiteeUpdateUrl);
     }
 
     private async void OnGitHubUpdate(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_feed.GiteeUpdateUrl) && string.IsNullOrWhiteSpace(_feed.GitHubUpdateUrl))
+        var url = _feed.GitHubUpdateUrl;
+        if (string.IsNullOrWhiteSpace(url))
         {
-            SetStatus("这个 Release 里没有找到更新包（Update.zip），请点「手动下载」。");
+            SetStatus("这个版本还没有 GitHub 更新包，可以点「手动下载」或者用 Gitee 通道。");
             return;
         }
-        await RunOpenSourceDownloadAsync();
+        await RunChannelDownloadAsync("GitHub", url, _feed.GitHubUpdateSha256 ?? "");
     }
 
-    private async System.Threading.Tasks.Task RunOpenSourceDownloadAsync()
+    private async void OnGiteeUpdate(object sender, RoutedEventArgs e)
     {
-        SetBusy(true);
-        _bar.Visibility = Visibility.Visible;
-        _bar.Value = 0;
-        SetStatus($"正在下载 V{_feed.Version}……");
-        var label = "开源";
-        try
+        var url = _feed.GiteeUpdateUrl;
+        if (string.IsNullOrWhiteSpace(url))
         {
-            var zip = await CyreneUpdater.DownloadOpenSourceAsync(_feed,
-                ch => label = ch,
-                p =>
-                {
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        _bar.Value = p * 100;
-                        SetStatus($"{label}：正在下载 V{_feed.Version} · {p * 100:0}%");
-                    }));
-                });
-            if (zip is null)
-            {
-                SetStatus("下载失败：Gitee 和 GitHub 都没拿到校验通过的更新包，可以再点一次，或者手动下载。");
-                _bar.Visibility = Visibility.Collapsed;
-                SetBusy(false);
-                return;
-            }
-            _bar.Value = 100;
-            SetStatus("更新包校验通过，正在关闭启动器并覆盖安装……");
-            CyreneUpdater.StartApplyAndExit(zip);
+            SetStatus("这个版本还没有 Gitee 更新包，可以点「手动下载」或者用 GitHub 通道。");
+            return;
         }
-        catch (Exception ex)
-        {
-            SetStatus("下载失败：" + ex.Message);
-            _bar.Visibility = Visibility.Collapsed;
-            SetBusy(false);
-        }
+        await RunChannelDownloadAsync("Gitee", url, _feed.GiteeUpdateSha256 ?? "");
     }
 
-    private async void OnMirrorUpdate(object sender, RoutedEventArgs e)
-    {
-        var cdk = CyreneUpdater.MirrorCdk;
-        if (string.IsNullOrWhiteSpace(cdk))
-        {
-            SetStatus("还没填 Mirror酱 CDK：去「设置 → 软件更新」里填一下再来。");
-            return;
-        }
-        SetBusy(true);
-        SetStatus("正在问 Mirror酱……");
-        var (url, sha, ver, err) = await CyreneUpdater.FetchMirrorAsync(cdk);
-        if (!string.IsNullOrWhiteSpace(err) || string.IsNullOrWhiteSpace(url))
-        {
-            SetStatus(err ?? "Mirror酱没有返回下载地址。");
-            SetBusy(false);
-            return;
-        }
-        if (!string.IsNullOrWhiteSpace(ver) && !CyreneUpdater.IsNewer(ver, ChangeLog.CurrentVersion))
-        {
-            SetStatus($"Mirror酱那边最新是 V{ver}，不比当前版本新。");
-            SetBusy(false);
-            return;
-        }
-        await RunDownloadAsync(url!, sha ?? "", "Mirror酱");
-    }
-
-    private async System.Threading.Tasks.Task RunDownloadAsync(string url, string sha, string label)
+    private async Task RunChannelDownloadAsync(string label, string url, string sha)
     {
         SetBusy(true);
         _bar.Visibility = Visibility.Visible;
@@ -497,18 +683,18 @@ public class WindowUpdateDialog : Window
             });
             if (zip is null)
             {
-                SetStatus("下载完了但 SHA256 校验没过，更新包已经删掉。可以再点一次，或者手动下载。");
+                SetStatus($"{label}：下载完了但 SHA256 校验没过，更新包已经删掉。可以换另一个通道，或者手动下载。");
                 _bar.Visibility = Visibility.Collapsed;
                 SetBusy(false);
                 return;
             }
             _bar.Value = 100;
-            SetStatus("更新包校验通过，正在关闭启动器并覆盖安装……");
+            SetStatus($"{label} 更新包校验通过，正在关闭启动器并覆盖安装……");
             CyreneUpdater.StartApplyAndExit(zip);
         }
         catch (Exception ex)
         {
-            SetStatus("下载失败：" + ex.Message);
+            SetStatus($"{label} 下载失败：{ex.Message}");
             _bar.Visibility = Visibility.Collapsed;
             SetBusy(false);
         }
