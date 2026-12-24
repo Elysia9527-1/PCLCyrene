@@ -123,6 +123,9 @@ public partial class FormMain
         try { TextVersionBadge.Text = "V" + ChangeLog.CurrentVersion; } catch { }
         Opacity = 0d;
         ApplyAdaptiveWindowSize();
+        ApplyWindowRadius(PCL.Core.UI.Theme.ThemeLab.Current.WindowRadius);
+        InitColorLabFollowTime();
+        InitDownloadConsole();
 
         // 管理员权限下文件拖拽
         if (ProcessInterop.IsAdmin())
@@ -2008,6 +2011,7 @@ public partial class FormMain
 
             BtnExtraDownload.ShowRefresh();
             BtnExtraApril.ShowRefresh();
+            UpdateDownloadConsoleVisibility();
 
             #endregion
 

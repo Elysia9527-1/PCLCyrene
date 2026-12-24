@@ -19,9 +19,7 @@ public partial class PageSetupUpdate
 {
     public VersionDataModel updateInfo;
 
-    /// <summary>
-    /// 从本地 zip 更新包覆盖安装：启动一个尾巴脚本，等自己退出后解压、再启动。
-    /// </summary>
+    /// <summary>本地更新与在线更新共用校验、快照、安装和失败恢复链路。</summary>
     private void BtnLocalUpdate_Click(object sender, MouseButtonEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
@@ -30,36 +28,14 @@ public partial class PageSetupUpdate
             Filter = "压缩包 (*.zip)|*.zip"
         };
         if (dialog.ShowDialog() != true) return;
-
-        var zip = dialog.FileName;
-        var appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(System.IO.Path.DirectorySeparatorChar);
-        var current = System.Diagnostics.Process.GetCurrentProcess();
-        var pid = current.Id;
-        var exe = current.MainModule?.FileName
-                  ?? System.IO.Path.Combine(appDir, "Cyrene Craft Launcher.exe");
-
-        var logPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cyrene-update.log");
-        var script = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pcl-local-update.ps1");
-        var content =
-            "$ErrorActionPreference = 'Continue'\r\n" +
-            $"\"start $(Get-Date -Format o) wait pid={pid}\" | Out-File -FilePath '{logPath}' -Encoding utf8\r\n" +
-            "Start-Sleep -Seconds 2\r\n" +
-            $"while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 400 }}\r\n" +
-            $"\"closed $(Get-Date -Format o)\" | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"Expand-Archive -LiteralPath '{zip}' -DestinationPath '{appDir}' -Force -ErrorAction Continue 2>&1 | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"\"extracted $(Get-Date -Format o)\" | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"Start-Process '{exe}'\r\n";
-        System.IO.File.WriteAllText(script, content, new System.Text.UTF8Encoding(true));
-
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        try
         {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-
-        ModMain.frmMain.EndProgram(false, true);
+            CyreneUpdater.StartApplyAndExit(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            ModMain.MyMsgBox("更新没有开始：" + ex.Message + "\n\n当前版本没有改动。", "本地更新 · 昔涟", isWarn: true);
+        }
     }
 
     public PageSetupUpdate()
@@ -340,6 +316,12 @@ public partial class PageSetupUpdate
         Available = 1,
         Error = 2,
         Latest = 3
+    }
+
+    private void BtnRollbackVault_Click(object sender, MouseButtonEventArgs e)
+    {
+        var window = new WindowRollback { Owner = ModMain.frmMain };
+        window.ShowDialog();
     }
 
     private void BtnHistory_Click(object sender, MouseButtonEventArgs e)

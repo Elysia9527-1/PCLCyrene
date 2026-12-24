@@ -22,6 +22,41 @@
                 </local:MyCard>
             </StackPanel>
         </local:MyScrollViewer>
+        <!-- 顶部时间 / 今日涟语：压在壁纸上方的一层薄雾 -->
+        <Rectangle x:Name="PanHeroTopScrim" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                   Height="200" IsHitTestVisible="False" Visibility="Collapsed">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#8C000000" Offset="0" />
+                    <GradientStop Color="#44000000" Offset="0.55" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <StackPanel x:Name="PanHeroClock" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="36,26,0,0" IsHitTestVisible="False" Visibility="Collapsed">
+            <TextBlock x:Name="LabHeroTime" FontSize="38" FontWeight="Bold" Foreground="White">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.6" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="LabHeroDate" FontSize="12.5" Foreground="#F0FFFFFF" Opacity="0.9" Margin="2,2,0,0">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.5" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
+        </StackPanel>
+        <Border x:Name="PanHeroQuote" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,28,28,0" MaxWidth="340" CornerRadius="16" Padding="15,10,15,11"
+                Background="#2B000000" BorderBrush="#3DFFFFFF" BorderThickness="1"
+                IsHitTestVisible="False" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="今日涟语" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" Opacity="0.85"
+                           Margin="1,0,0,4" />
+                <TextBlock x:Name="LabHeroQuote" FontSize="13" Foreground="#FFFFFFFF" TextWrapping="Wrap" LineHeight="21" />
+            </StackPanel>
+        </Border>
+
         <!-- 首页 Hero（Lumi 风格）：底部大标题 + 元信息，浮在壁纸上 -->
         <Rectangle x:Name="PanHeroScrim" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                    Width="1040" Height="380" IsHitTestVisible="False">
@@ -57,6 +92,12 @@
                        MaxWidth="920" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis">
                 <TextBlock.Effect>
                     <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.55" Color="#000000" />
+                </TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="LabHeroStats" FontSize="12" Foreground="#D9FFFFFF" Opacity="0.85" Margin="4,7,0,0"
+                       MaxWidth="920" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis">
+                <TextBlock.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.5" Color="#000000" />
                 </TextBlock.Effect>
             </TextBlock>
         </StackPanel>

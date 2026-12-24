@@ -34,6 +34,15 @@
                                     Text="选择更新包…" Click="BtnLocalUpdate_Click" />
                 </StackPanel>
             </local:MyCard>
+            <local:MyCard Height="Auto" Margin="0,0,0,15">
+                <StackPanel Margin="20,15,20,15">
+                    <TextBlock FontWeight="SemiBold" Text="版本回滚保险箱" />
+                    <TextBlock Margin="0,6,0,12" Opacity="0.7" TextWrapping="Wrap"
+                               Text="更新前自动备份启动器运行文件与 Frp，最多保留最近 3 版。遇到更新问题可以一键回到旧版；实例、存档、手账与设置不会跟着回滚。" />
+                    <local:MyButton x:Name="BtnRollbackVault" Height="30" Width="180" HorizontalAlignment="Left"
+                                    Text="打开回滚保险箱" ColorType="Highlight" Click="BtnRollbackVault_Click" />
+                </StackPanel>
+            </local:MyCard>
             <local:MyCard Height="Auto" Visibility="Collapsed">
                 <StackPanel Margin="20,15,20,15">
                     <Grid>

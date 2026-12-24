@@ -48,12 +48,32 @@ public static class ThemeManager
             try
             {
                 var img = new BitmapImage(new Uri("pack://application:,,,/Images/cyrene-bg.jpg"));
-                var brush = new ImageBrush(img)
+                var dim = ThemeLab.Current.Enabled ? Math.Clamp(ThemeLab.Current.Dim, 0, 60) / 100d : 0d;
+                Brush brush;
+                if (dim > 0.001d)
                 {
-                    Stretch = Stretch.UniformToFill,
-                    AlignmentX = AlignmentX.Center,
-                    AlignmentY = AlignmentY.Center
-                };
+                    // 选择实验室的「背景压暗」：图片上叠一层黑色，不改变壁纸本身的透明度
+                    var group = new DrawingGroup();
+                    group.Children.Add(new ImageDrawing(img, new Rect(0, 0, img.PixelWidth, img.PixelHeight)));
+                    group.Children.Add(new GeometryDrawing(
+                        new SolidColorBrush(Color.FromArgb((byte)Math.Round(dim * 255), 0, 0, 0)), null,
+                        new RectangleGeometry(new Rect(0, 0, img.PixelWidth, img.PixelHeight))));
+                    brush = new DrawingBrush(group)
+                    {
+                        Stretch = Stretch.UniformToFill,
+                        AlignmentX = AlignmentX.Center,
+                        AlignmentY = AlignmentY.Center
+                    };
+                }
+                else
+                {
+                    brush = new ImageBrush(img)
+                    {
+                        Stretch = Stretch.UniformToFill,
+                        AlignmentX = AlignmentX.Center,
+                        AlignmentY = AlignmentY.Center
+                    };
+                }
                 brush.Freeze();
                 ModMain.frmMain.PanForm.Background = brush;
                 return;

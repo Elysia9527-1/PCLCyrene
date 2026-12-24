@@ -156,6 +156,11 @@ public sealed partial class ThemeService
     /// </summary>
     public static (int Hue, double LightAdjust, double ChromaAdjust) GetCurrentThemeArgs()
     {
+        // 配色实验室：启用后使用自定义色相 / 彩度 / 亮度（可跟随时间）
+        var lab = ThemeLab.Current;
+        if (lab.Enabled)
+            return (ThemeLab.ResolveHue(DateTime.Now), lab.Light, lab.Chroma);
+
         var theme = CurrentTheme;
         return theme switch
         {

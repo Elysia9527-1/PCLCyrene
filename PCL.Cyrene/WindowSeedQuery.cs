@@ -73,7 +73,12 @@ public class WindowSeedQuery : Window
     private readonly TextBlock _areaText = new();
     private readonly TextBlock _panelSeed = new();
     private readonly TextBlock _dimText = new();
-    private readonly System.Collections.Generic.List<SeedMarker> _markers = new();
+    private readonly System.Collections.Generic.List<SeedJournalPin> _markers = new();
+    private readonly TextBox _journalNote = new();
+    private readonly StackPanel _journalTimeline = new();
+    private readonly TextBlock _journalStarText = new();
+    private SeedJournalEntry? _journalEntry;
+    private string _journalKey = "";
     private DispatcherTimer _hoverTimer;
     private readonly TextBlock _mapCoord = new();
     private bool _i18nLogged;
@@ -282,12 +287,24 @@ public class WindowSeedQuery : Window
             StartMap();
             if (_panelOpenSaved) TogglePanel();   // 上次开着就还开着，默认也是开
         };
-        Closing += (_, _) => SaveWindowState();
+        Closing += (_, _) =>
+        {
+            SaveCurrentNote();
+            SaveWindowState();
+        };
         Closed += (_, _) =>
         {
             _hoverTimer?.Stop();
             try { _web.Dispose(); } catch { /* 关窗时浏览器进程可能已经退了 */ }
         };
+    }
+
+    public WindowSeedQuery(string seed, string version) : this()
+    {
+        _seed.Text = string.IsNullOrWhiteSpace(seed) ? "0" : seed;
+        var index = Array.FindIndex(Versions, v => string.Equals(v.Name, version, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) _versionIndex = index;
+        _verText.Text = Versions[_versionIndex].Name;
     }
 
     // ————————————————— 左侧图标栏 —————————————————
@@ -525,6 +542,8 @@ public class WindowSeedQuery : Window
         var quick = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
         quick.Children.Add(IconBtn("↻", "按这个种子重新加载", () => LoadMap(true)));
         quick.Children.Add(IconBtn("⧉", "复制 /seed 指令", () => CopyText("/seed " + SeedText())));
+        quick.Children.Add(IconBtn("✧", "打开昔涟手账", OpenJournal));
+        quick.Children.Add(IconBtn("▣", "导出竖版分享卡", () => _ = ExportShareCard()));
         quick.Children.Add(IconBtn("▤", "详情面板开 / 关", TogglePanel));
         quick.Children.Add(IconBtn("✕", "关掉这个窗口", Close));
         seedGroup.Children.Add(quick);
@@ -1491,19 +1510,6 @@ public class WindowSeedQuery : Window
 
     // ————————————————— 右侧详情面板 —————————————————
 
-    private sealed class SeedMarker
-    {
-        public string Name { get; set; } = "";
-        public int X { get; set; }
-        public int Z { get; set; }
-        public string Dim { get; set; } = "主世界";
-        public bool Done { get; set; }
-    }
-
-    private static string MarkerFile => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "CyreneCraftLauncher", "seed-markers.json");
-
     private void TogglePanel()
     {
         if (!_panelBuilt)
@@ -1570,6 +1576,36 @@ public class WindowSeedQuery : Window
         actions.Children.Add(seedBtn);
         stack.Children.Add(actions);
 
+        stack.Children.Add(SectionLabel("昔涟手账"));
+        var journalActions = new WrapPanel();
+        journalActions.Children.Add(MiniBtn("☆ 收藏种子", ToggleJournalStar, _journalStarText));
+        var saveNote = MiniBtn("保存备注", () => SaveCurrentNote(true));
+        saveNote.Margin = new Thickness(8, 0, 0, 0);
+        journalActions.Children.Add(saveNote);
+        var openJournal = MiniBtn("全部收藏", OpenJournal);
+        openJournal.Margin = new Thickness(8, 0, 0, 0);
+        journalActions.Children.Add(openJournal);
+        stack.Children.Add(journalActions);
+        var noteWrap = new Border
+        {
+            Background = Panel2, BorderBrush = Line, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 8, 0, 0),
+            Padding = new Thickness(9, 7, 9, 7)
+        };
+        _journalNote.Background = Brushes.Transparent;
+        _journalNote.Foreground = TextBrush;
+        _journalNote.CaretBrush = TextBrush;
+        _journalNote.BorderThickness = new Thickness(0);
+        _journalNote.FontSize = 12;
+        _journalNote.Height = 70;
+        _journalNote.MaxLength = 2000;
+        _journalNote.AcceptsReturn = true;
+        _journalNote.TextWrapping = TextWrapping.Wrap;
+        _journalNote.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        _journalNote.ToolTip = "写点地形、出生点或下次要做的事；关闭窗口时也会自动保存。";
+        noteWrap.Child = _journalNote;
+        stack.Children.Add(noteWrap);
+
         stack.Children.Add(SectionLabel("标记"));
         var addRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
         addRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1604,6 +1640,9 @@ public class WindowSeedQuery : Window
         _areaText.FontSize = 12;
         _areaText.TextWrapping = TextWrapping.Wrap;
         stack.Children.Add(_areaText);
+
+        stack.Children.Add(SectionLabel("探险时间线"));
+        stack.Children.Add(_journalTimeline);
 
         stack.Children.Add(new TextBlock
         {
@@ -1692,9 +1731,13 @@ public class WindowSeedQuery : Window
         return tpl;
     }
 
-    private Border MiniBtn(string text, Action action)
+    private Border MiniBtn(string text, Action action, TextBlock? labelTarget = null)
     {
-        var label = new TextBlock { Text = text, Foreground = TextBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var label = labelTarget ?? new TextBlock();
+        label.Text = text;
+        label.Foreground = TextBrush;
+        label.FontSize = 12;
+        label.VerticalAlignment = VerticalAlignment.Center;
         var b = new Border
         {
             Background = Panel3,
@@ -1825,9 +1868,9 @@ public class WindowSeedQuery : Window
         var (x, z) = CenterCoords();
         var name = _markerName.Text.Trim();
         if (name.Length == 0) name = $"位置 {x}, {z}";
-        _markers.Add(new SeedMarker { Name = name, X = x, Z = z, Dim = Dimensions[_dimIndex] });
+        _markers.Add(new SeedJournalPin { Name = name, X = x, Z = z, Dim = Dimensions[_dimIndex] });
         _markerName.Text = "";
-        SaveMarkers();
+        SaveMarkers($"添加地点「{name}」· X {x} Z {z}");
         RefreshMarkers();
         RefreshArea();
         _status.Text = $"已添加标记「{name}」X {x} Z {z}";
@@ -1880,14 +1923,15 @@ public class WindowSeedQuery : Window
             var tick = IconBtn("✓", "标为已完成", () =>
             {
                 mark.Done = !mark.Done;
-                SaveMarkers();
+                mark.UpdatedAt = DateTime.Now;
+                SaveMarkers($"{(mark.Done ? "完成" : "重新打开")}地点「{mark.Name}」");
                 RefreshMarkers();
                 RefreshArea();
             });
             var del = IconBtn("✕", "删掉这个标记", () =>
             {
                 _markers.Remove(mark);
-                SaveMarkers();
+                SaveMarkers($"移除地点「{mark.Name}」");
                 RefreshMarkers();
                 RefreshArea();
             });
@@ -1922,35 +1966,130 @@ public class WindowSeedQuery : Window
 
     private void LoadMarkers()
     {
-        try
-        {
-            if (!File.Exists(MarkerFile))
-            {
-                _markers.Clear();
-                return;
-            }
-            var json = File.ReadAllText(MarkerFile, Encoding.UTF8);
-            var list = JsonSerializer.Deserialize<System.Collections.Generic.List<SeedMarker>>(json);
-            _markers.Clear();
-            if (list != null) _markers.AddRange(list);
-        }
-        catch
-        {
-            _markers.Clear();
-        }
+        LoadJournal();
+        _markers.Clear();
+        if (_journalEntry != null) _markers.AddRange(_journalEntry.Pins);
     }
 
-    private void SaveMarkers()
+    private void LoadJournal()
+    {
+        var key = SeedText() + "|" + Versions[Math.Max(_versionIndex, 0)].Name;
+        if (key == _journalKey && _journalEntry != null)
+        {
+            RefreshJournalUi();
+            return;
+        }
+
+        SaveCurrentNote();
+        _journalKey = key;
+        _journalEntry = SeedJournalStore.Get(SeedText(), Versions[Math.Max(_versionIndex, 0)].Name);
+        SeedJournalStore.ImportLegacyMarkers(_journalEntry);
+        SeedJournalStore.MarkOpened(_journalEntry);
+        _journalNote.Text = _journalEntry.Note;
+        _markers.Clear();
+        _markers.AddRange(_journalEntry.Pins);
+        RefreshJournalUi();
+    }
+
+    private void SaveCurrentNote(bool announce = false)
+    {
+        if (_journalEntry == null) return;
+        var note = _journalNote.Text.Trim();
+        if (note == _journalEntry.Note)
+        {
+            if (announce) _status.Text = "备注没有变化。";
+            return;
+        }
+        _journalEntry.Note = note;
+        SeedJournalStore.Save(_journalEntry, "更新了旅途备注");
+        RefreshJournalUi();
+        if (announce) _status.Text = "备注已经写进昔涟手账。";
+    }
+
+    private void ToggleJournalStar()
+    {
+        LoadJournal();
+        if (_journalEntry == null) return;
+        SaveCurrentNote();
+        _journalEntry.Starred = !_journalEntry.Starred;
+        SeedJournalStore.Save(_journalEntry, _journalEntry.Starred ? "给这颗种子点亮了星星" : "取消了种子标星");
+        RefreshJournalUi();
+        _status.Text = _journalEntry.Starred ? "这颗种子已经标星收藏。" : "已经取消标星，手账记录仍然保留。";
+    }
+
+    private void RefreshJournalUi()
+    {
+        if (_journalEntry == null) return;
+        _journalStarText.Text = _journalEntry.Starred ? "★ 已收藏" : "☆ 收藏种子";
+        _journalTimeline.Children.Clear();
+        foreach (var evt in _journalEntry.Events.AsEnumerable().Reverse().Take(5))
+            _journalTimeline.Children.Add(new TextBlock
+            {
+                Text = $"{evt.Time:MM-dd HH:mm}  {evt.Text}",
+                Foreground = Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+    }
+
+    private void OpenJournal()
+    {
+        LoadJournal();
+        SaveCurrentNote();
+        new WindowSeedJournal { Owner = this }.Show();
+    }
+
+    private async Task ExportShareCard()
     {
         try
         {
-            var dir = Path.GetDirectoryName(MarkerFile);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(MarkerFile, JsonSerializer.Serialize(_markers, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            LoadJournal();
+            SaveCurrentNote();
+            if (_journalEntry == null) return;
+            BitmapImage? map = null;
+            if (_webReady && _web.CoreWebView2 != null && _web.Visibility == Visibility.Visible)
+            {
+                try
+                {
+                    using var stream = new MemoryStream();
+                    await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+                    stream.Position = 0;
+                    map = new BitmapImage();
+                    map.BeginInit();
+                    map.CacheOption = BitmapCacheOption.OnLoad;
+                    map.StreamSource = stream;
+                    map.EndInit();
+                    map.Freeze();
+                }
+                catch (Exception ex)
+                {
+                    Log("share map capture failed: " + ex.Message);
+                }
+            }
+            var file = SeedJournalShare.SaveWithDialog(_journalEntry, map, this);
+            _status.Text = file == null ? "已取消导出。" : "竖版分享卡已保存：" + file;
+            RefreshJournalUi();
         }
         catch (Exception ex)
         {
-            Log("save markers failed: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "导出分享卡", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SaveMarkers(string? timelineText = null)
+    {
+        try
+        {
+            LoadJournal();
+            SaveCurrentNote();
+            if (_journalEntry == null) return;
+            _journalEntry.Pins = _markers.ToList();
+            SeedJournalStore.Save(_journalEntry, timelineText);
+            RefreshJournalUi();
+        }
+        catch (Exception ex)
+        {
+            Log("save journal markers failed: " + ex.Message);
+            _status.Text = "标记保存失败：" + ex.Message;
         }
     }
 
@@ -2073,6 +2212,8 @@ public class WindowSeedQuery : Window
         var url = CurrentUrl(force);
         if (!force && url == _loadedUrl) return;
 
+        LoadJournal();
+        RefreshPanelInfo();
         _loadedUrl = url;
         _navStarted = DateTime.Now;
         HideMap();

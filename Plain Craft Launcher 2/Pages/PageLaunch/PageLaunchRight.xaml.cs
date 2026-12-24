@@ -10,6 +10,7 @@ using PCL.Core.Logging;
 using PCL.Core.UI;
 using PCL.Network;
 using PCL.Core.App.Localization;
+using PCL.Cyrene;
 
 namespace PCL;
 
@@ -41,6 +42,35 @@ public partial class PageLaunchRight : IRefreshable
         LabHint1.Text = Lang.Text("Launch.Right.CommunityHint.Message");
         LabHint2.Text = Lang.Text("Launch.Right.CommunityHint.HidePrompt");
         _EnsureHomepageLiveWatcher();
+        _EnsureHeroClock();
+    }
+
+    private DispatcherTimer? _heroClockTimer;
+
+    private void _EnsureHeroClock()
+    {
+        if (_heroClockTimer is not null) return;
+        _heroClockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        _heroClockTimer.Tick += (_, _) => RefreshHeroClock();
+        _heroClockTimer.Start();
+        RefreshHeroClock();
+    }
+
+    /// <summary>刷新 Hero 左上角的时间、日期与右上角的今日涟语。</summary>
+    public void RefreshHeroClock()
+    {
+        try
+        {
+            var now = DateTime.Now;
+            var culture = CultureInfo.GetCultureInfo("zh-CN");
+            LabHeroTime.Text = now.ToString("HH:mm", culture);
+            LabHeroDate.Text = now.ToString("M月d日 dddd", culture);
+            LabHeroQuote.Text = Greetings.TodayQuote;
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "刷新首页时光信息失败", ModBase.LogLevel.Debug);
+        }
     }
 
     /// <summary>
@@ -53,14 +83,21 @@ public partial class PageLaunchRight : IRefreshable
         {
             PanHero.Visibility = Visibility.Collapsed;
             PanHeroScrim.Visibility = Visibility.Collapsed;
+            PanHeroTopScrim.Visibility = Visibility.Collapsed;
+            PanHeroClock.Visibility = Visibility.Collapsed;
+            PanHeroQuote.Visibility = Visibility.Collapsed;
             return;
         }
 
         PanHero.Visibility = Visibility.Visible;
         PanHeroScrim.Visibility = Visibility.Visible;
+        PanHeroTopScrim.Visibility = Visibility.Visible;
+        PanHeroClock.Visibility = Visibility.Visible;
+        PanHeroQuote.Visibility = Visibility.Visible;
+        RefreshHeroClock();
 
-        // 启动问候（分时问候 + 今日一句）安静地蹲在 Hero 顶部，不再弹提示框
-        var greet = PCL.Cyrene.CyreneHost.Greeting;
+        // 启动问候（分时问候）安静地蹲在 Hero 顶部，今日一句单独放在右上角手账卡片里
+        var greet = Greetings.TimeGreetingNow();
         if (string.IsNullOrWhiteSpace(greet))
         {
             PanHeroGreet.Visibility = Visibility.Collapsed;
@@ -86,6 +123,58 @@ public partial class PageLaunchRight : IRefreshable
         }
 
         LabHeroMeta.Text = string.IsNullOrEmpty(meta) ? instance.PathInstance : meta;
+        LabHeroStats.Text = BuildHeroStats(instance);
+    }
+
+    /// <summary>时光 Hero 的小统计：在这里启程的次数，以及最近一次存档的时间。</summary>
+    private static string BuildHeroStats(McInstance? instance)
+    {
+        if (instance is null) return "";
+        var count = 0;
+        try
+        {
+            count = States.Instance.LaunchCount[instance.PathInstance];
+        }
+        catch
+        {
+            // 读取失败按 0 次展示
+        }
+
+        var launchText = count > 0 ? $"这里启程 {count} 次" : "还没从这里启程";
+
+        string saveText = "还没有存档";
+        try
+        {
+            var savesDir = Path.Combine(instance.PathInstance ?? "", "saves");
+            if (Directory.Exists(savesDir))
+            {
+                DateTime? latest = null;
+                foreach (var world in Directory.EnumerateDirectories(savesDir))
+                {
+                    var levelDat = Path.Combine(world, "level.dat");
+                    if (!File.Exists(levelDat)) continue;
+                    var time = File.GetLastWriteTime(levelDat);
+                    if (latest is null || time > latest) latest = time;
+                }
+
+                if (latest is not null) saveText = $"最近存档 {FormatAgo(latest.Value)}";
+            }
+        }
+        catch
+        {
+            // 读不到存档目录时保持默认文案
+        }
+
+        return $"{launchText}  ·  {saveText}";
+    }
+
+    private static string FormatAgo(DateTime time)
+    {
+        var span = DateTime.Now - time;
+        if (span.TotalMinutes < 1) return "刚刚";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} 分钟前";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours} 小时前";
+        return $"{(int)span.TotalDays} 天前";
     }
 
     // 暂时关闭快照版提示

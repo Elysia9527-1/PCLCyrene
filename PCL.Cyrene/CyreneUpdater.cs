@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -73,6 +74,7 @@ public static class CyreneUpdater
         string GitHubUpdateSha256,
         string GitHubPageUrl,
         string GiteeUpdateUrl,
+        string GiteeUpdateSha256,
         string GiteePageUrl,
         string Source);       // 版本信息来源："Gitee" / "GitHub"
 
@@ -197,6 +199,7 @@ public static class CyreneUpdater
                 isGh ? updSha : "",
                 isGh ? page : "",
                 isGitee ? updUrl : "",
+                isGitee ? updSha : "",
                 isGitee ? page : "",
                 source);
         }
@@ -234,6 +237,7 @@ public static class CyreneUpdater
                 GitHubUpdateSha256 = ghSha,
                 GitHubPageUrl = ghPage,
                 GiteeUpdateUrl = gUpd,
+                GiteeUpdateSha256 = gitee.UpdateSha256,
                 GiteePageUrl = gPage
             };
         }
@@ -248,6 +252,7 @@ public static class CyreneUpdater
                 GitHubUpdateSha256 = gh.UpdateSha256,
                 GitHubPageUrl = ghPage,
                 GiteeUpdateUrl = sameVersion && gitee is not null ? gitee.UpdateUrl : "",
+                GiteeUpdateSha256 = sameVersion && gitee is not null ? gitee.UpdateSha256 : "",
                 GiteePageUrl = gitee?.PageUrl ?? GiteeReleasesPageUrl
             };
         }
@@ -403,7 +408,7 @@ public static class CyreneUpdater
             onChannel?.Invoke("Gitee");
             try
             {
-                var zip = await DownloadPackageAsync(feed.GiteeUpdateUrl, feed.Version, "", onProgress, ct);
+                var zip = await DownloadPackageAsync(feed.GiteeUpdateUrl, feed.Version, feed.GiteeUpdateSha256, onProgress, ct);
                 if (zip is not null) return zip;
             }
             catch
@@ -474,7 +479,7 @@ public static class CyreneUpdater
             {
                 hash = Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
             }
-            if (!hash.StartsWith(sha256.Trim().ToLowerInvariant()))
+            if (!string.Equals(hash, sha256.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(part); } catch { }
                 return null;
@@ -486,38 +491,109 @@ public static class CyreneUpdater
         return zip;
     }
 
-    /// <summary>写一个后台脚本：等启动器退出 → 解压覆盖 → 重新启动。</summary>
+    /// <summary>在线与本地更新共用：校验更新包、留下快照，退出后安装；失败自动恢复。</summary>
     public static void StartApplyAndExit(string zip)
     {
+        if (!File.Exists(zip)) throw new FileNotFoundException("更新包不存在。", zip);
         var appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         var proc = System.Diagnostics.Process.GetCurrentProcess();
         var pid = proc.Id;
         var exe = proc.MainModule?.FileName ?? Path.Combine(appDir, "Cyrene Craft Launcher.exe");
+        var exeName = Path.GetFileName(exe);
+        ValidateUpdatePackage(zip, exeName);
+        var snapshot = VersionVault.CreateSnapshot(ChangeLog.CurrentVersion, "更新前自动备份");
 
         var logPath = Path.Combine(Path.GetTempPath(), "cyrene-update.log");
-        var script = Path.Combine(Path.GetTempPath(), "pcl-online-update.ps1");
-
-        var content =
-            "$ErrorActionPreference = 'Continue'\r\n" +
-            $"\"start $(Get-Date -Format o) wait pid={pid}\" | Out-File -FilePath '{logPath}' -Encoding utf8\r\n" +
-            "Start-Sleep -Seconds 2\r\n" +
-            $"while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 400 }}\r\n" +
-            $"\"closed $(Get-Date -Format o)\" | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"Expand-Archive -LiteralPath '{zip}' -DestinationPath '{appDir}' -Force -ErrorAction Continue 2>&1 | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"\"extracted $(Get-Date -Format o)\" | Out-File -FilePath '{logPath}' -Append -Encoding utf8\r\n" +
-            $"Start-Process '{exe}'\r\n";
-
-        File.WriteAllText(script, content, new UTF8Encoding(true));
-
+        var script = Path.Combine(Path.GetTempPath(), "pcl-update-" + Guid.NewGuid().ToString("N")[..8] + ".ps1");
+        File.WriteAllText(script, BuildUpdateScript(zip, appDir, exeName, pid, snapshot.ZipPath, logPath), new UTF8Encoding(true));
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
         {
             FileName = "powershell.exe",
             Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"",
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
         });
-
         CyreneHost.ExitApplication?.Invoke();
+    }
+
+    internal static void ValidateUpdatePackage(string zip, string exeName)
+    {
+        using var archive = ZipFile.OpenRead(zip);
+        var hasExe = false;
+        foreach (var entry in archive.Entries)
+        {
+            var name = entry.FullName.Replace('\\', '/');
+            if (name.StartsWith('/') || name.Contains("../", StringComparison.Ordinal) ||
+                name.Split('/').Any(x => x == "..") || Path.IsPathRooted(name))
+                throw new InvalidDataException("更新包含有越界路径，已拒绝安装。");
+            if (string.Equals(Path.GetFileName(name), exeName, StringComparison.OrdinalIgnoreCase)) hasExe = true;
+        }
+        if (!hasExe) throw new InvalidDataException($"更新包里找不到 {exeName}，已取消安装，当前版本没有改动。");
+    }
+
+    private static string BuildUpdateScript(string zip, string appDir, string exeName, int pid,
+        string fallbackZip, string logPath)
+    {
+        static string Q(string value) => "'" + value.Replace("'", "''") + "'";
+        return $@"$ErrorActionPreference = 'Stop'
+$app = {Q(appDir)}
+$zip = {Q(zip)}
+$exe = {Q(exeName)}
+$fallbackZip = {Q(fallbackZip)}
+$log = {Q(logPath)}
+$stage = Join-Path $env:TEMP ('cyrene-update-' + [guid]::NewGuid().ToString('N'))
+function Write-Log([string]$text) {{ Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $text) -Encoding UTF8 }}
+function Clear-RuntimeFiles {{
+    Get-ChildItem -LiteralPath $app -File | Where-Object {{
+        $_.Extension -ieq '.exe' -or $_.Extension -ieq '.dll' -or $_.Name -like '*.deps.json' -or $_.Name -like '*.runtimeconfig.json'
+    }} | Remove-Item -Force
+    foreach ($dir in @('runtimes', 'Frp')) {{
+        $path = Join-Path $app $dir
+        if (Test-Path -LiteralPath $path) {{ Remove-Item -LiteralPath $path -Recurse -Force }}
+    }}
+}}
+function Install-RuntimeFiles([string]$source) {{
+    Clear-RuntimeFiles
+    Copy-Item -Path (Join-Path $source '*') -Destination $app -Recurse -Force
+}}
+$installStarted = $false
+try {{
+    Write-Log '等待启动器退出'
+    Wait-Process -Id {pid} -Timeout 90 -ErrorAction SilentlyContinue
+    if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ throw '启动器尚未退出，已取消更新，运行文件没有改动' }}
+    Start-Sleep -Milliseconds 800
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+    $sourceExe = Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object {{ $_.Name -ieq $exe }} | Select-Object -First 1
+    if ($null -eq $sourceExe) {{ throw '更新包中缺少启动器 exe' }}
+    $sourceRoot = $sourceExe.Directory.FullName
+    $installStarted = $true
+    Install-RuntimeFiles $sourceRoot
+    $targetExe = Join-Path $app $exe
+    if (-not (Test-Path -LiteralPath $targetExe -PathType Leaf)) {{ throw '更新后的启动器 exe 不存在' }}
+    if ((Get-FileHash -LiteralPath $sourceExe.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $targetExe -Algorithm SHA256).Hash) {{ throw '更新后的 exe 校验不一致' }}
+    Write-Log '更新成功，重新启动'
+    Start-Process -FilePath $targetExe -WorkingDirectory $app
+}}
+catch {{
+    Write-Log ('更新失败：' + $_.Exception.Message)
+    try {{
+        if (-not $installStarted) {{ Write-Log '更新尚未改写运行文件，无需恢复'; return }}
+        $recover = Join-Path $env:TEMP ('cyrene-update-recover-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $recover -Force | Out-Null
+        Expand-Archive -LiteralPath $fallbackZip -DestinationPath $recover -Force
+        Install-RuntimeFiles $recover
+        $oldExe = Join-Path $app $exe
+        if (Test-Path -LiteralPath $oldExe -PathType Leaf) {{ Start-Process -FilePath $oldExe -WorkingDirectory $app }}
+        Remove-Item -LiteralPath $recover -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Log '已恢复更新前版本'
+        Add-Type -AssemblyName PresentationFramework
+        [System.Windows.MessageBox]::Show('这次更新没有完成，已经恢复更新前版本。详细原因写在临时目录的 cyrene-update.log。','昔涟 · 更新恢复') | Out-Null
+    }} catch {{ Write-Log ('恢复更新前版本也失败：' + $_.Exception.Message) }}
+}}
+finally {{ Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }}
+";
     }
 
     // ---------- Mirror酱（可选第二通道） ----------

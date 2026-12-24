@@ -238,6 +238,57 @@
                     <Border x:Name="PanLaunchOverlay" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                             Panel.ZIndex="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,16,16" Visibility="Collapsed" />
+                    <!-- 下载指挥台：只在下载页右下角出现，实时显示速度 / 波形 / 排队任务 -->
+                    <Border x:Name="PanDlConsole" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                            Panel.ZIndex="4" Width="318" Margin="0,0,16,16"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            CornerRadius="16" Background="{DynamicResource ColorBrushBackground}"
+                            BorderBrush="{DynamicResource ColorBrushSemiTransparent}" BorderThickness="1"
+                            Visibility="Collapsed">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="26" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#000000" />
+                        </Border.Effect>
+                        <StackPanel Margin="16,13,16,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LabDlSpeed" Text="0 B/s" FontSize="24" FontWeight="Bold"
+                                               Foreground="{DynamicResource ColorBrush1}" />
+                                    <TextBlock x:Name="LabDlConsoleState" Text="空闲" FontSize="11.5" Margin="9,0,0,1"
+                                               VerticalAlignment="Bottom" Foreground="{DynamicResource ColorBrush3}" />
+                                </StackPanel>
+                                <local:MyIconButton x:Name="BtnDlConsoleMin" Grid.Column="1" SvgIcon="lucide/chevron-down"
+                                                    Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                    Click="BtnDlConsoleMin_Click" />
+                            </Grid>
+                            <TextBlock x:Name="LabDlConsoleMeta" Text="0 线程 · 剩余 0 个文件" FontSize="11.5" Margin="1,2,0,0"
+                                       Foreground="{DynamicResource ColorBrush3}" />
+                            <Canvas x:Name="DlHistoryCanvas" Width="286" Height="44" Margin="0,8,0,4" ClipToBounds="True">
+                                <Polyline x:Name="PolyDlHistory" Stroke="{DynamicResource ColorBrush1}" StrokeThickness="2"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Canvas>
+                            <Border Height="1" Background="{DynamicResource ColorBrushSemiTransparent}" Margin="0,4,0,10" />
+                            <StackPanel x:Name="PanDlTasks" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <local:MyButton x:Name="BtnDlConsoleManage" Grid.Column="0" Text="任务管理" Height="30"
+                                                ColorType="Highlight" Click="BtnDlConsoleManage_Click" />
+                                <local:MyButton x:Name="BtnDlConsoleGo" Grid.Column="2" Text="收起" Height="30"
+                                                ColorType="Normal" Click="BtnDlConsoleGo_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <local:MyButton x:Name="BtnDlConsoleExpand" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                                    Panel.ZIndex="4" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    Margin="0,0,16,16" MinWidth="190" Height="34" Text="下载指挥台"
+                                    ColorType="Highlight" Visibility="Collapsed" Click="BtnDlConsoleExpand_Click" />
                 </Grid>
                 <StackPanel x:Name="PanHint" UseLayoutRounding="True"
                             SnapsToDevicePixels="True" HorizontalAlignment="Left" VerticalAlignment="Bottom"

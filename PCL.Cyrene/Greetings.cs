@@ -39,14 +39,19 @@ public static class Greetings
     /// <summary>启动时调用：一句分时问候 + 今日的一句。</summary>
     public static void OnStartup()
     {
-        var hour = DateTime.Now.Hour;
-        var greeting = TimeGreeting(hour);
-        var quote = Quotes[DateTime.Now.DayOfYear % Quotes.Length];
-
         // 以前是弹提示框，会压在启动卡上；现在交给首页 Hero 安静地显示
-        CyreneHost.Greeting = $"{greeting}  {quote}";
+        CyreneHost.Greeting = GreetingLine;
         StartPlayWatch();
     }
+
+    /// <summary>当前时段的问候语。</summary>
+    public static string TimeGreetingNow() => TimeGreeting(DateTime.Now.Hour);
+
+    /// <summary>今日固定的一句（按一年中的第几天轮换）。</summary>
+    public static string TodayQuote => Quotes[DateTime.Now.DayOfYear % Quotes.Length];
+
+    /// <summary>分时问候 + 今日一句。</summary>
+    public static string GreetingLine => $"{TimeGreetingNow()}  {TodayQuote}";
 
     private static string TimeGreeting(int hour) => hour switch
     {

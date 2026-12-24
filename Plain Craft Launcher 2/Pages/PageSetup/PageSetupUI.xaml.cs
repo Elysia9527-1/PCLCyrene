@@ -2,9 +2,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.UI;
+using PCL.Core.UI.Theme;
 using PCL.Core.Utils;
 using PCL.Core.App.Localization;
 
@@ -25,6 +27,7 @@ public partial class PageSetupUI
         Loaded += (_, _) => HiddenRefresh();
         // 启动问候语音开关：默认开启，关掉会写 greeting-off.flag
         Loaded += (_, _) => CheckPlayGreetingVoice.Checked = !System.IO.File.Exists(GreetingFlag);
+        Loaded += (_, _) => ReloadThemeLab();
     }
 
     private void PageSetupUI_Loaded(object sender, RoutedEventArgs e)
@@ -982,15 +985,178 @@ public partial class PageSetupUI
 
     private static string ThemeFlag => System.IO.Path.Combine(AppContext.BaseDirectory, "PCL", "theme-pink.flag");
 
-    private void BtnThemePink_Click(object sender, MouseButtonEventArgs e)
+    #region 配色实验室
+
+    private bool _labLoading;
+    private DispatcherTimer? _labApplyTimer;
+
+    private void ReloadThemeLab()
     {
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ThemeFlag)!);
-        System.IO.File.WriteAllText(ThemeFlag, "pink");
-        ModMain.MyMsgBox("已切换到粉色主题。\n\n关掉启动器再打开就能看到。", "主题色", "知道啦");
+        try
+        {
+            _labLoading = true;
+            ThemeLab.Reload();
+            SyncLabControls();
+        }
+        catch
+        {
+            // 配色实验室读取失败时保持默认控件状态
+        }
+        finally
+        {
+            _labLoading = false;
+        }
     }
 
-    private void BtnThemeBlue_Click(object sender, MouseButtonEventArgs e)
+    private void SyncLabControls()
     {
+        var wasLoading = _labLoading;
+        _labLoading = true;
+        try
+        {
+            var lab = ThemeLab.Current;
+            SliderLabHue.Value = lab.Hue;
+            SliderLabChroma.Value = (int)Math.Round(lab.Chroma * 100) + 50;
+            SliderLabLight.Value = (int)Math.Round(lab.Light * 100) + 30;
+            SliderLabDim.Value = lab.Dim;
+            SliderLabRadius.Value = lab.WindowRadius;
+            CheckLabFollowTime.Checked = lab.FollowTime;
+            CheckLabWallpaper.Checked = lab.CyreneWallpaper;
+            UpdateLabLabels();
+        }
+        finally
+        {
+            _labLoading = wasLoading;
+        }
+    }
+
+    private void UpdateLabLabels()
+    {
+        var lab = ThemeLab.Current;
+        LabLabHue.Text = lab.FollowTime ? "跟随时间" : lab.Hue + "°";
+        LabLabChroma.Text = lab.Chroma.ToString("+0.00;-0.00;0.00");
+        LabLabLight.Text = lab.Light.ToString("+0.00;-0.00;0.00");
+        LabLabDim.Text = lab.Dim + "%";
+        LabLabRadius.Text = lab.WindowRadius + "px";
+    }
+
+    private void PushLabFromControls()
+    {
+        var lab = ThemeLab.Current;
+        lab.Enabled = true;
+        lab.Hue = SliderLabHue.Value;
+        lab.Chroma = (SliderLabChroma.Value - 50) / 100d;
+        lab.Light = (SliderLabLight.Value - 30) / 100d;
+        lab.Dim = SliderLabDim.Value;
+        lab.WindowRadius = SliderLabRadius.Value;
+        lab.FollowTime = CheckLabFollowTime.Checked == true;
+        lab.CyreneWallpaper = CheckLabWallpaper.Checked == true;
+        ThemeLab.Normalize(lab);
+        UpdateLabLabels();
+    }
+
+    private void LabSliderChange(object sender, bool user)
+    {
+        // MySlider 拖动与键盘修改都会以 user=false 触发 Change；只用加载标记屏蔽程序化回填。
+        if (_labLoading) return;
+        PushLabFromControls();
+        ScheduleLabApply();
+    }
+
+    private void LabCheckChange(object sender, bool user)
+    {
+        if (!user || _labLoading) return;
+        PushLabFromControls();
+        ScheduleLabApply();
+    }
+
+    private void ScheduleLabApply()
+    {
+        if (_labApplyTimer is null)
+        {
+            _labApplyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _labApplyTimer.Tick += (_, _) =>
+            {
+                _labApplyTimer?.Stop();
+                ApplyLabNow();
+            };
+        }
+
+        _labApplyTimer.Stop();
+        _labApplyTimer.Start();
+    }
+
+    private void ApplyLabNow()
+    {
+        try
+        {
+            ThemeLab.Save();
+            ThemeService.ApplyColorResources();
+            ThemeManager.ThemeRefresh();
+            ModMain.frmMain?.ApplyWindowRadius(ThemeLab.Current.WindowRadius);
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "[Control] 应用配色实验室设置失败", ModBase.LogLevel.Debug);
+        }
+    }
+
+    private void BtnLabPreset_Click(object sender, MouseButtonEventArgs e)
+    {
+        var tag = (sender as FrameworkElement)?.Tag?.ToString();
+        var lab = ThemeLab.Current;
+        lab.Enabled = true;
+        lab.FollowTime = false;
+        switch (tag)
+        {
+            case "pink":
+                lab.Hue = 335;
+                lab.Chroma = -0.2;
+                lab.Light = 0;
+                lab.CyreneWallpaper = true;
+                break;
+            case "blue":
+                lab.Hue = 210;
+                lab.Chroma = 0;
+                lab.Light = 0;
+                lab.CyreneWallpaper = false;
+                break;
+            case "mint":
+                lab.Hue = 168;
+                lab.Chroma = -0.05;
+                lab.Light = 0.03;
+                lab.CyreneWallpaper = false;
+                break;
+            case "violet":
+                lab.Hue = 278;
+                lab.Chroma = 0.05;
+                lab.Light = -0.02;
+                lab.CyreneWallpaper = false;
+                break;
+            default:
+                return;
+        }
+
+        ThemeLab.Normalize(lab);
+        SyncLabControls();
+        ApplyLabNow();
+    }
+
+    private void BtnLabReset_Click(object sender, MouseButtonEventArgs e)
+    {
+        var lab = ThemeLab.Current;
+        lab.Enabled = false;
+        lab.Hue = 210;
+        lab.Chroma = 0;
+        lab.Light = 0;
+        lab.FollowTime = false;
+        lab.CyreneWallpaper = false;
+        lab.Dim = 0;
+        lab.WindowRadius = 12;
         try { System.IO.File.Delete(ThemeFlag); } catch { }
-        ModMain.MyMsgBox("已切回蓝色主题（合规默认）。\n\n关掉启动器再打开就能看到。", "主题色", "知道啦");
-    }}
+        SyncLabControls();
+        ApplyLabNow();
+    }
+
+    #endregion
+}

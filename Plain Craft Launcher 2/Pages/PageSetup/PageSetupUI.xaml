@@ -477,13 +477,49 @@
                     </Grid>
                 </StackPanel>
                         </local:MyCard>
-            <local:MyCard Margin="0,15,0,0" Title="主题色">
-                <StackPanel Margin="20,40,20,15">
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="蓝色是 PCL2 原版的配色与界面；粉色会换成昔涟主题（配色、背景图一起变）。改完重启启动器生效。" />
-                    <StackPanel Orientation="Horizontal">
-                        <local:MyButton x:Name="BtnThemePink" Text="粉色主题" ColorType="Highlight" MinWidth="120" Height="30" Margin="0,0,10,0" Click="BtnThemePink_Click" />
-                        <local:MyButton x:Name="BtnThemeBlue" Text="蓝色主题" ColorType="Normal" MinWidth="120" Height="30" Click="BtnThemeBlue_Click" />
+            <local:MyCard Margin="0,15,0,0" Title="配色实验室">
+                <StackPanel Margin="20,40,20,16">
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
+                               Text="不用重启。拖一拖就能看到整窗换色；开「跟随时间」后，主色会随清晨、午后、傍晚和深夜慢慢变。" />
+                    <WrapPanel Margin="0,8,0,2">
+                        <local:MyButton x:Name="BtnLabPink" Text="昔涟粉" ColorType="Highlight" MinWidth="92" Height="30" Margin="0,0,8,6" Tag="pink" Click="BtnLabPreset_Click" />
+                        <local:MyButton x:Name="BtnLabBlue" Text="晴空蓝" ColorType="Normal" MinWidth="92" Height="30" Margin="0,0,8,6" Tag="blue" Click="BtnLabPreset_Click" />
+                        <local:MyButton x:Name="BtnLabMint" Text="森野青" ColorType="Normal" MinWidth="92" Height="30" Margin="0,0,8,6" Tag="mint" Click="BtnLabPreset_Click" />
+                        <local:MyButton x:Name="BtnLabViolet" Text="夜星紫" ColorType="Normal" MinWidth="92" Height="30" Margin="0,0,8,6" Tag="violet" Click="BtnLabPreset_Click" />
+                        <local:MyButton x:Name="BtnLabReset" Text="恢复默认" ColorType="Normal" MinWidth="92" Height="30" Margin="0,0,8,6" Click="BtnLabReset_Click" />
+                    </WrapPanel>
+                    <Grid Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="86" />
+                            <ColumnDefinition Width="1*" />
+                            <ColumnDefinition Width="82" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                            <RowDefinition Height="32" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Text="主色相" />
+                        <local:MySlider Grid.Row="0" Grid.Column="1" x:Name="SliderLabHue" MaxValue="360" Change="LabSliderChange" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" x:Name="LabLabHue" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Text="彩度" />
+                        <local:MySlider Grid.Row="1" Grid.Column="1" x:Name="SliderLabChroma" MaxValue="100" Change="LabSliderChange" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" x:Name="LabLabChroma" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Text="明暗" />
+                        <local:MySlider Grid.Row="2" Grid.Column="1" x:Name="SliderLabLight" MaxValue="60" Change="LabSliderChange" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" x:Name="LabLabLight" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" VerticalAlignment="Center" Text="壁纸压暗" />
+                        <local:MySlider Grid.Row="3" Grid.Column="1" x:Name="SliderLabDim" MaxValue="60" Change="LabSliderChange" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" x:Name="LabLabDim" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="4" Grid.Column="0" VerticalAlignment="Center" Text="窗口圆角" />
+                        <local:MySlider Grid.Row="4" Grid.Column="1" x:Name="SliderLabRadius" MaxValue="24" Change="LabSliderChange" />
+                        <TextBlock Grid.Row="4" Grid.Column="2" x:Name="LabLabRadius" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <local:MyCheckBox x:Name="CheckLabFollowTime" Text="主色相跟随时间" Height="22" Margin="0,0,22,0" Change="LabCheckChange" />
+                        <local:MyCheckBox x:Name="CheckLabWallpaper" Text="使用昔涟壁纸" Height="22" Change="LabCheckChange" />
                     </StackPanel>
                 </StackPanel>
             </local:MyCard>            <local:MyCard Margin="0,15,0,0" Title="启动问候">
