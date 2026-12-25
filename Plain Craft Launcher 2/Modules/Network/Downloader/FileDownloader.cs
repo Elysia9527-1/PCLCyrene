@@ -170,6 +170,7 @@ public static class FileDownloader
 
         while (true)
         {
+            await DownloadResourceManager.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
             int read;
             readTimeout.CancelAfter(readTimeoutMilliseconds);
             try

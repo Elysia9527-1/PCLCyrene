@@ -540,6 +540,12 @@ public partial class FormMain
         // 关闭
         ModBase.RunInUiWait(() =>
         {
+            // 关闭启动坞并恢复下载状态
+            var dock = _dockWindow;
+            _dockWindow = null;
+            dock?.Close();
+            ModNet.DownloadPaused = false;
+
             // 清理视频背景
             VideoBack.Stop();
             VideoBack.Source = null;
@@ -621,6 +627,53 @@ public partial class FormMain
     private void BtnTitleClose_Click(object sender, EventArgs e)
     {
         EndProgram(true);
+    }
+
+    private WindowDock? _dockWindow;
+
+    // 启动坞迷你模式
+    private void BtnTitleDock_Click(object sender, EventArgs e)
+    {
+        ShowDock();
+    }
+
+    public void ShowDock()
+    {
+        if (_dockWindow is { IsLoaded: true })
+        {
+            _dockWindow.Activate();
+            return;
+        }
+
+        var dock = new WindowDock();
+        dock.ExpandRequested += (_, _) => ExpandFromDock();
+        dock.LaunchRequested += (_, _) => ModMain.frmLaunchLeft?.LaunchButtonClick();
+        dock.SwitchInstanceRequested += (_, _) => PageChange(PageType.InstanceSelect);
+        dock.Closed += (_, _) =>
+        {
+            if (!ReferenceEquals(_dockWindow, dock))
+                return;
+            _dockWindow = null;
+            if (Hidden)
+                Hidden = false;
+        };
+        _dockWindow = dock;
+        dock.Left = SystemParameters.WorkArea.Right - dock.Width - 16;
+        dock.Top = SystemParameters.WorkArea.Bottom - dock.Height - 16;
+        Hidden = true;
+        dock.Show();
+    }
+
+    private void ExpandFromDock()
+    {
+        if (Hidden)
+            Hidden = false;
+        else
+            ShowWindowToTop();
+
+        var dock = _dockWindow;
+        _dockWindow = null;
+        dock?.Close();
     }
 
     // 移动

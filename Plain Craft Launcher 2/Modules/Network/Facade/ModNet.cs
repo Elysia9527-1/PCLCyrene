@@ -31,6 +31,13 @@ public static class ModNet
     public static int NetTaskThreadCount { get; set; }
     public static NetManager NetManager => NetManager.Instance;
 
+    /// <summary>由启动坞控制的全局下载暂停门。已有连接的读取循环也会在此等待。</summary>
+    public static bool DownloadPaused
+    {
+        get => DownloadResourceManager.IsPaused;
+        set => DownloadResourceManager.SetPaused(value);
+    }
+
     public static object NetGetCodeByRequestRetry(string url, Encoding? encode = null, string accept = "",
         bool isJson = false, string? backupUrl = null, bool useBrowserUserAgent = false)
     {

@@ -7,7 +7,10 @@
 
 ## 功能
 
-- 粉色 / 蓝色主题可切换（默认蓝）
+- 当前版本 V1.21.0：启动坞迷你模式、3D 皮肤展示台（换姿势 / 披风）、下载暂停
+- 粉色 / 蓝色主题可切换（默认蓝），配色实验室支持自定义色相、彩度、明暗、压暗和圆角
+- 首页时光 Hero、下载指挥台、种子地图 / 种子手账、版本回滚保险箱
+- 在线更新（GitHub Releases / Gitee 双源）与本地更新包
 - 樱花穿透联机（内置 frpc）
 - 整合包直装（.mrpack → 完全离线包）与实例导出
 - 存档备份 / 启动前自检 / 日志翻译 / 崩溃诊断
@@ -18,7 +21,7 @@
 ## 下载
 
 见 [Releases](https://github.com/Elysia9527-1/PCLCyrene/releases)：
-CyreneLauncher-Setup.exe（安装包）、CyreneLauncher-Update.zip（更新包）。
+CyreneLauncher-Setup-1.21.0.exe（安装包）、CyreneLauncher-Update-1.21.0.zip（更新包）。
 
 国内源码镜像：[gitee.com/ggoidzuuen/pcl-cryene](https://gitee.com/ggoidzuuen/pcl-cryene)；启动器内检查更新会同时查询 Gitee 与 GitHub，下载时 Gitee 优先、失败自动回退 GitHub。
 

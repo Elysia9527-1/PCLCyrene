@@ -20,6 +20,35 @@ public partial class PageLoginProfileSkin
         BtnSelect.Click += ChangeProfile;
         // 小人也能点：点一下开皮肤菜单
         Skin.Click += (_, _) => OpenSkinMenu();
+        Skin.SkinLoaded += (_, _) => Skin3D.SetSkin(Skin.SkinSource);
+        Skin3D.Click += (_, _) => OpenSkinMenu();
+    }
+
+    private bool _skin3D;
+
+    // 2D / 3D 皮肤展示切换
+    private void BtnSkinViewChip_Click(object sender, MouseButtonEventArgs e)
+    {
+        _skin3D = !_skin3D;
+        Skin.Visibility = _skin3D ? Visibility.Collapsed : Visibility.Visible;
+        Skin3D.Visibility = _skin3D ? Visibility.Visible : Visibility.Collapsed;
+        PanSkin3DBar.Visibility = _skin3D ? Visibility.Visible : Visibility.Collapsed;
+        BtnSkinViewChip.Text = _skin3D ? "2D" : "3D";
+        if (_skin3D)
+            Skin3D.SetSkin(Skin.SkinSource);
+    }
+
+    // 3D 展示台：换姿势
+    private void BtnSkinPose_Click(object sender, MouseButtonEventArgs e)
+    {
+        Skin3D.NextPose();
+    }
+
+    // 3D 展示台：披风开关
+    private void BtnSkinCape3D_Click(object sender, MouseButtonEventArgs e)
+    {
+        Skin3D.ShowCape = !Skin3D.ShowCape;
+        BtnSkinCape3D.Text = Skin3D.ShowCape ? "披风 · 开" : "披风 · 关";
     }
 
     /// <summary>

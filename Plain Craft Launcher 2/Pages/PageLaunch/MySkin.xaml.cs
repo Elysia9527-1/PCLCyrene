@@ -62,6 +62,11 @@ public partial class MySkin
     // 事件
     public event ClickEventHandler? Click;
 
+    /// <summary>最近一次成功载入的原始皮肤贴图，供 3D 皮肤展示台使用。</summary>
+    public System.Windows.Media.Imaging.BitmapSource? SkinSource { get; private set; }
+
+    public event EventHandler? SkinLoaded;
+
     // 控件动画
     private void PanSkin_MouseEnter(object sender, MouseEventArgs e)
     {
@@ -248,10 +253,14 @@ public partial class MySkin
             completeHead.Save(cachePath, ImageFormat.Png);
             if (FullBody)
                 RenderFullBody(image, scale);
+            SkinSource = (System.Windows.Media.Imaging.BitmapSource)(ImageSource)image;
+            SkinLoaded?.Invoke(this, EventArgs.Empty);
             ModBase.Log("[Skin] 载入头像成功：" + loader.name);
         }
         catch (Exception ex)
         {
+            SkinSource = null;
+            SkinLoaded?.Invoke(this, EventArgs.Empty);
             ModBase.Log(
                 ex,
                 Lang.Text("Launch.Skin.Load.Error.Avatar", $"{(Address ?? "null")},{loader.name}"),
@@ -336,6 +345,8 @@ public partial class MySkin
         Address = "";
         ImgFore.Source = null;
         ImgBack.Source = null;
+        SkinSource = null;
+        SkinLoaded?.Invoke(this, EventArgs.Empty);
     }
 
     // 刷新缓存

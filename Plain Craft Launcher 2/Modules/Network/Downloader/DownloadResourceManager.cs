@@ -46,9 +46,50 @@ internal static class DownloadResourceManager
             Interlocked.Add(ref _speedBytes, bytes);
     }
 
+    // 启动坞的全局暂停门：新的连接在配额申请前等待，已有连接的读取循环在每个数据块前等待。
+    private static readonly Lock PauseLock = new();
+    private static TaskCompletionSource _resumeSignal = CreateResumeSignal();
+    private static bool _isPaused;
+
+    public static bool IsPaused
+    {
+        get
+        {
+            lock (PauseLock) return _isPaused;
+        }
+    }
+
+    public static void SetPaused(bool paused)
+    {
+        lock (PauseLock)
+        {
+            if (_isPaused == paused) return;
+            _isPaused = paused;
+            if (paused) return;
+            var signal = _resumeSignal;
+            _resumeSignal = CreateResumeSignal();
+            signal.TrySetResult();
+        }
+    }
+
+    public static Task WaitIfPausedAsync(CancellationToken cancellationToken)
+    {
+        Task waitTask;
+        lock (PauseLock)
+        {
+            if (!_isPaused) return Task.CompletedTask;
+            waitTask = _resumeSignal.Task;
+        }
+        return waitTask.WaitAsync(cancellationToken);
+    }
+
+    private static TaskCompletionSource CreateResumeSignal() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public static async ValueTask<DownloadConnectionLease> AcquireConnectionAsync(string url,
         CancellationToken cancellationToken)
     {
+        await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
         var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
         var hostEntry = AcquireHostQuotaEntry(host);
         DownloadQuotaLease? hostLease = null;

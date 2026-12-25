@@ -1,0 +1,45 @@
+<Window x:Class="PCL.WindowDock"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PCL"
+        Title="CCL 启动坞" Width="480" Height="90"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize"
+        WindowStartupLocation="Manual" PreviewKeyDown="Dock_PreviewKeyDown">
+    <Border x:Name="DockCard" Margin="12" CornerRadius="23" Opacity="0.96"
+            Background="{DynamicResource ColorBrushBackground}"
+            BorderBrush="{DynamicResource ColorBrushChromeLine}" BorderThickness="1"
+            MouseLeftButtonDown="DockCard_MouseLeftButtonDown"
+            MouseMove="DockCard_MouseMove"
+            MouseLeftButtonUp="DockCard_MouseLeftButtonUp">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.22" />
+        </Border.Effect>
+        <Grid Margin="16,0,12,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                <TextBlock x:Name="LabDockInstance" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource ColorBrush1}" TextTrimming="CharacterEllipsis"
+                           Text="未选择实例" />
+                <TextBlock x:Name="LabDockState" FontSize="11" Margin="0,3,0,0"
+                           Foreground="{DynamicResource ColorBrush3}" TextTrimming="CharacterEllipsis"
+                           Text="空闲" />
+            </StackPanel>
+            <local:MyButton Grid.Column="1" x:Name="BtnDockLaunch" Width="96" Height="40" Margin="0,0,10,0"
+                            CornerRadius="20" ColorType="Primary" TextSize="13"
+                            Click="BtnDockLaunch_Click" Text="启动游戏" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <local:MyIconButton x:Name="BtnDockPause" Width="28" Height="28" Margin="2,0"
+                                    SvgIcon="lucide/pause" ToolTip="暂停下载" Click="BtnDockPause_Click" />
+                <local:MyIconButton x:Name="BtnDockSwitch" Width="28" Height="28" Margin="2,0"
+                                    SvgIcon="lucide/arrow-right-left" ToolTip="切换实例" Click="BtnDockSwitch_Click" />
+                <local:MyIconButton x:Name="BtnDockExpand" Width="28" Height="28" Margin="2,0"
+                                    SvgIcon="lucide/maximize-2" ToolTip="展开主窗口" Click="BtnDockExpand_Click" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

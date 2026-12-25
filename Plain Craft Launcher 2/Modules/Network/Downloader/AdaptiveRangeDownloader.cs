@@ -311,6 +311,7 @@ internal sealed class AdaptiveRangeDownloader
 
                 while (segment.Remaining > 0)
                 {
+                    await DownloadResourceManager.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
                     int read;
                     readTimeout.CancelAfter(ReadTimeoutMilliseconds);
                     try
