@@ -82,6 +82,10 @@ public partial class Application
                 timer.Tick += (_, _) =>
                 {
                     timer.Stop();
+                    if (Disclaimer.NeedsAcceptance())
+                    {
+                        try { new WindowDisclaimer { Owner = ModMain.frmMain }.ShowDialog(); } catch { }
+                    }
                     ChangeLog.ShowIfUpdated();
                     Greetings.OnStartup();
                     // 问候是启动后 900ms 才生成的，Hero 早就画完了，这里补一次刷新
