@@ -57,6 +57,11 @@ internal static class DownloadSourceSpeed
         return Scores.TryGetValue(GetHost(url), out var score) ? score : UnknownScore;
     }
 
+    public static List<KeyValuePair<string, double>> Snapshot()
+    {
+        return Scores.OrderByDescending(p => p.Value).Select(p => new KeyValuePair<string, double>(p.Key, p.Value)).ToList();
+    }
+
     private static string GetHost(string url)
     {
         return Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;

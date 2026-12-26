@@ -238,6 +238,8 @@ public partial class PageLaunchLeft
                     return;
                 }
 
+                try { PCL.Cyrene.HubServices.AutoBackupSaves(ModInstanceList.McMcInstanceSelected); } catch { }
+                HintService.Hint("正在检查实例并准备启动…", HintType.Info);
                 ModLaunch.McLaunchStart();
                 break;
             }

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace PCL;
 
@@ -16,6 +17,8 @@ public partial class FormMain
     private const uint MOD_CONTROL = 0x0002;
     private HwndSource? _v22Source;
     private bool _v22Hotkey;
+    private DispatcherTimer? _v22TrayTimer;
+    private DispatcherTimer? _v22Prewarm;
 
     [DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -31,10 +34,20 @@ public partial class FormMain
             _v22Source = HwndSource.FromHwnd(helper.Handle);
             _v22Source?.AddHook(V22WndProc);
             SetCyreneHotkey(PCL.Cyrene.HubServices.State.HotKeyEnabled);
+            PCL.Cyrene.TrayService.Attach(this);
+            PCL.Cyrene.TrayService.SetVisible(PCL.Cyrene.HubServices.State.TrayEnabled);
+            _v22TrayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _v22TrayTimer.Tick += (_, _) => PCL.Cyrene.TrayService.SetVisible(PCL.Cyrene.HubServices.State.TrayEnabled);
+            _v22TrayTimer.Start();
+            _v22Prewarm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2200) };
+            _v22Prewarm.Tick += (_, _) => { _v22Prewarm?.Stop(); System.Threading.Tasks.Task.Run(() => { try { PCL.Cyrene.HubServices.Instances(); } catch { } }); };
+            _v22Prewarm.Start();
             StartHeroBreathing();
             Closed += (_, _) =>
             {
                 if (_v22Hotkey) UnregisterHotKey(helper.Handle, HotkeyId);
+                _v22TrayTimer?.Stop();
+                PCL.Cyrene.TrayService.SetVisible(false);
                 _v22Source?.RemoveHook(V22WndProc);
             };
         }
@@ -61,6 +74,7 @@ public partial class FormMain
 
     private IntPtr V22WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (PCL.Cyrene.TrayService.HandleMessage(msg, wParam, lParam)) { handled = true; return IntPtr.Zero; }
         if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyId)
         {
             if (IsVisible && IsActive)

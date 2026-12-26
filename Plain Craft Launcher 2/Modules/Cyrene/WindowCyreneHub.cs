@@ -530,6 +530,24 @@ public sealed class WindowCyreneHub : Window
                 )
             }
         }));
+        var srcText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(90, 75, 95)) };
+        Action refreshSrc = () =>
+        {
+            var scores = HubServices.DownloadSourceScores();
+            srcText.Text = scores.Count == 0
+                ? "还没有实测数据，下载几个文件后会按吞吐显示权重；低于 0.4 MB/s 的源会被标成慢源。"
+                : string.Join("\n", scores.Select((p, i) => $"{i + 1}. {p.Key}    {p.Value:F2} MB/s" + (p.Value < 0.4 ? "    ⚠ 慢源" : "")));
+        };
+        refreshSrc();
+        root.Children.Add(Card(new StackPanel
+        {
+            Children =
+            {
+                H("下载源权重与慢源提示", 15), srcText,
+                Row(Btn("刷新实测速度", refreshSrc, true),
+                    Btn("打开日志中心", () => Open(new WindowLiveLog())))
+            }
+        }));
         return root;
     }
 
@@ -552,6 +570,7 @@ public sealed class WindowCyreneHub : Window
                     Btn("打开模组管理器", () => { var i = Pick(); if (i != null) Open(new WindowModManager(i)); }, true),
                     Btn("资源包 / 光影 / 数据包", () => { var i = Pick(); if (i != null) Open(new WindowPackManager(i)); }),
                     Btn("Modrinth 更新检查", () => Open(new WindowModUpdate())),
+                    Btn("一键禁用重复模组", () => { var i = Pick(); if (i == null) return; int n = HubServices.DisableDuplicateMods(i); Say(n == 0 ? "没有发现重复模组" : $"已禁用 {n} 个重复项，保留最新版本"); }),
                     Btn("备份模组", () => { var i = Pick(); if (i == null) return; string f = HubServices.BackupMods(i); Say("模组已备份：" + f); }),
                     Btn("依赖冲突检查", () => { var i = Pick(); if (i == null) return; var issues = HubServices.DependencyIssues(i); MessageBox.Show(this, issues.Count == 0 ? "没有发现缺失前置或重复模组。" : string.Join("\n", issues), "依赖检查"); })
                 )
@@ -690,7 +709,9 @@ public sealed class WindowCyreneHub : Window
             {
                 H("世界安全", 15),
                 Note("启动前备份会保留最近的几个世界快照；快照目录和实例快照都在本地数据目录。"),
-                Row(Btn("打开数据目录", () => Process.Start(new ProcessStartInfo("explorer.exe", HubServices.DataDir) { UseShellExecute = true })))
+                Row(Btn("立即备份最近存档", () => { string? f = HubServices.AutoBackupSaves(); Say(f == null ? "没有找到可备份的 saves 目录" : "已备份：" + f); }, true),
+                    Btn("打开存档备份目录", () => Process.Start(new ProcessStartInfo("explorer.exe", HubServices.SaveBackupDir) { UseShellExecute = true })),
+                    Btn("打开数据目录", () => Process.Start(new ProcessStartInfo("explorer.exe", HubServices.DataDir) { UseShellExecute = true })))
             }
         }));
         return root;
@@ -712,7 +733,8 @@ public sealed class WindowCyreneHub : Window
                     Btn("日志医生", () => Open(new WindowLogDoctor())),
                     Btn("Java 医生", () => Open(new WindowJavaDoctor())),
                     Btn("更新校验", () => Open(new WindowUpdateVerify())),
-                    Btn("版本回滚保险箱", () => Open(new WindowRollback()))
+                    Btn("版本回滚保险箱", () => Open(new WindowRollback())),
+                    Btn("实时日志中心", () => Open(new WindowLiveLog()), true)
                 )
             }
         }));

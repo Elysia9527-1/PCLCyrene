@@ -246,6 +246,15 @@ public class WindowUpdateDialog : Window
         });
         verRow.Children.Add(Pill("v" + _feed.Version, true));
         hero.Children.Add(verRow);
+        string updSha = !string.IsNullOrWhiteSpace(_feed.UpdateSha256) ? _feed.UpdateSha256 : (!string.IsNullOrWhiteSpace(_feed.GitHubUpdateSha256) ? _feed.GitHubUpdateSha256 : _feed.GiteeUpdateSha256);
+        if (!string.IsNullOrWhiteSpace(updSha))
+        {
+            hero.Children.Add(new TextBlock
+            {
+                Text = "更新包 SHA256  " + updSha.Substring(0, Math.Min(16, updSha.Length)) + "…",
+                FontSize = 10, Foreground = PinkDeep, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.85
+            });
+        }
 
         hero.Children.Add(new TextBlock
         {

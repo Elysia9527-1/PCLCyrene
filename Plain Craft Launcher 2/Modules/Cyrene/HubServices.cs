@@ -22,7 +22,7 @@ using PCL.Core.Minecraft.Profile.Models;
 namespace PCL.Cyrene;
 
 /// <summary>V1.22 昔涟工坊的本地数据与文件操作。所有数据都留在本机。</summary>
-public static class HubServices
+public static partial class HubServices
 {
     public sealed class ModEntry
     {
@@ -162,6 +162,7 @@ public static class HubServices
         try
         {
             if (Selected is null) return;
+            try { AutoBackupSaves(Selected); } catch { }
             try { ModMain.frmMain.PageChange(FormMain.PageType.Launch); } catch { }
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
             timer.Tick += (_, _) =>
