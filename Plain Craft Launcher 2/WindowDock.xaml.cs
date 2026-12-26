@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using PCL.Network;
 
@@ -19,6 +20,7 @@ public partial class WindowDock : Window
 
     private readonly DispatcherTimer _timer;
     private bool _dragging;
+    private bool _breathing;
     private Point _dragStart;
     private Point _winStart;
 
@@ -31,9 +33,13 @@ public partial class WindowDock : Window
         {
             RefreshState();
             _timer.Start();
+            Topmost = PCL.Cyrene.HubServices.State.DockTopmost;
+            DockCard.Opacity = PCL.Cyrene.HubServices.State.DockOpacity;
+            PlaySpring();
             Activate();
         };
         Closed += (_, _) => _timer.Stop();
+        PCL.Cyrene.WindowCyreneHub.DockOpacityChanged += v => Dispatcher.BeginInvoke(new Action(() => DockCard.Opacity = v));
     }
 
     public void RefreshState()
@@ -61,6 +67,7 @@ public partial class WindowDock : Window
         BtnDockPause.IsEnabled = hasTasks || paused;
         BtnDockPause.SvgIcon = paused ? "lucide/play" : "lucide/pause";
         BtnDockPause.ToolTip = paused ? "继续下载" : "暂停下载";
+        SetBreathing(hasTasks && !paused);
     }
 
     private void BtnDockLaunch_Click(object sender, MouseButtonEventArgs e)
@@ -139,12 +146,48 @@ public partial class WindowDock : Window
         Top = _winStart.Y + (cur.Y - _dragStart.Y);
     }
 
+
+    private void SetBreathing(bool on)
+    {
+        if (on == _breathing) return;
+        _breathing = on;
+        if (on && PCL.Cyrene.HubServices.State.DockBreath && !PCL.Cyrene.HubServices.State.ReduceMotion)
+        {
+            LabDockState.BeginAnimation(OpacityProperty, new DoubleAnimation(0.45, 1, TimeSpan.FromSeconds(0.9)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        }
+        else LabDockState.BeginAnimation(OpacityProperty, null);
+    }
+
+    private void PlaySpring()
+    {
+        if (PCL.Cyrene.HubServices.State.ReduceMotion) return;
+        var scale = new ScaleTransform(0.92, 0.92);
+        DockCard.RenderTransformOrigin = new Point(0.5, 0.5);
+        DockCard.RenderTransform = scale;
+        var ease = new ElasticEase { Oscillations = 1, Springiness = 5, EasingMode = EasingMode.EaseOut };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.92, 1, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.92, 1, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease });
+    }
+
+    private void SnapToEdge()
+    {
+        var st = PCL.Cyrene.HubServices.State;
+        if (!st.DockSnap) return;
+        var wa = SystemParameters.WorkArea;
+        double left = Left;
+        if (Math.Abs(left - wa.Left) < 26) left = wa.Left;
+        else if (Math.Abs(left + Width - wa.Right) < 26) left = wa.Right - Width;
+        if (Math.Abs(left - Left) > 0.5)
+            BeginAnimation(LeftProperty, new DoubleAnimation(Left, left, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
     private void DockCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_dragging)
             return;
         _dragging = false;
         DockCard.ReleaseMouseCapture();
+        SnapToEdge();
         e.Handled = true;
     }
 }
