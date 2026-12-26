@@ -207,6 +207,7 @@ public partial class FormMain
         // MinWidth = 50
         // #End If
         Topmost = false;
+        InitV22Desktop();
         if (ModMain.frmStart is not null)
             ModMain.frmStart.Close(new TimeSpan(0, 0, 0, 0, (int)Math.Round(400d / ModAnimation.aniSpeed)));
         // 更改窗口
@@ -635,6 +636,12 @@ public partial class FormMain
     private void BtnTitleDock_Click(object sender, EventArgs e)
     {
         ShowDock();
+    }
+
+    private void BtnTitleHub_Click(object sender, EventArgs e)
+    {
+        var hub = new PCL.Cyrene.WindowCyreneHub { Owner = this };
+        hub.Show();
     }
 
     public void ShowDock()

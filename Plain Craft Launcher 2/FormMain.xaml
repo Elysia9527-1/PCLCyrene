@@ -136,6 +136,7 @@
                     <local:MyIconButton x:Name="BtnTitleDock" HorizontalAlignment="Right" Height="30" VerticalAlignment="Center" Width="30" Margin="0,0,210,0" Theme="Black" Click="BtnTitleDock_Click" SvgIcon="lucide/minimize-2" ToolTip="启动坞迷你模式" />
                     <local:MyIconButton x:Name="BtnTitleServer" HorizontalAlignment="Right" Height="30" VerticalAlignment="Center" Width="30" Margin="0,0,176,0" Theme="Black" Click="BtnTitleServer_Click" SvgIcon="lucide/server" ToolTip="简单开服" />
                     <local:MyIconButton x:Name="BtnTitleFrp" HorizontalAlignment="Right" Height="30" VerticalAlignment="Center" Width="30" Margin="0,0,108,0" Theme="Black" Click="BtnTitleFrp_Click" SvgIcon="lucide/network" ToolTip="樱花穿透" />
+                    <local:MyIconButton x:Name="BtnTitleHub" HorizontalAlignment="Right" Height="30" VerticalAlignment="Center" Width="30" Margin="0,0,76,0" Theme="Black" Click="BtnTitleHub_Click" SvgIcon="lucide/sparkles" ToolTip="昔涟工坊" />
                     <local:MyIconButton x:Name="BtnTitlePack" HorizontalAlignment="Right" Height="30" VerticalAlignment="Center" Width="30" Margin="0,0,142,0" Theme="Black" Click="BtnTitlePack_Click" SvgIcon="lucide/package-plus" ToolTip="整合包直装工具" />
                     <Grid x:Name="PanTitleMain" HorizontalAlignment="Left" Width="{Binding ActualWidth, ElementName=PanTitle, Mode=OneWay}">
                         <Grid.ColumnDefinitions>
