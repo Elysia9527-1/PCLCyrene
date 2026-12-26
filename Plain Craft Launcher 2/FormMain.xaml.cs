@@ -2318,7 +2318,8 @@ public partial class FormMain
 
     private bool BtnExtraDownload_ShowCheck()
     {
-        return ModNet.HasDownloadingTask() && !(pageCurrent == PageType.TaskManager);
+        // 右下角圆形下载按钮已隐藏：下载页改用下载指挥台，避免和折叠胶囊重叠
+        return false;
     }
 
     // 投降
