@@ -76,7 +76,13 @@ public static class CyreneUpdater
         string GiteeUpdateUrl,
         string GiteeUpdateSha256,
         string GiteePageUrl,
-        string Source);       // 版本信息来源："Gitee" / "GitHub"
+        string Source)       // 版本信息来源："Gitee" / "GitHub"
+    {
+        public long UpdateSize { get; init; }
+        public long GitHubUpdateSize { get; init; }
+        public long GiteeUpdateSize { get; init; }
+        public DateTimeOffset? PublishedAt { get; init; }
+    }
 
     public static async Task<Feed?> FetchAsync()
     {
@@ -167,6 +173,10 @@ public static class CyreneUpdater
             var setupUrl = "";
             var updSha = "";
             var setupSha = "";
+            long updSize = 0;
+            DateTimeOffset? publishedAt = null;
+            if (root.TryGetProperty("published_at", out var pub) && pub.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(pub.GetString(), out var pubTime)) publishedAt = pubTime;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
                 foreach (var a in assets.EnumerateArray())
@@ -181,6 +191,7 @@ public static class CyreneUpdater
                     {
                         updUrl = url;
                         updSha = sha;
+                        updSize = a.TryGetProperty("size", out var asz) && asz.TryGetInt64(out var alen) ? alen : 0;
                     }
                     else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                              && name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
@@ -201,7 +212,13 @@ public static class CyreneUpdater
                 isGitee ? updUrl : "",
                 isGitee ? updSha : "",
                 isGitee ? page : "",
-                source);
+                source)
+            {
+                UpdateSize = updSize,
+                GitHubUpdateSize = isGh ? updSize : 0,
+                GiteeUpdateSize = isGitee ? updSize : 0,
+                PublishedAt = publishedAt
+            };
         }
         catch
         {
@@ -238,7 +255,9 @@ public static class CyreneUpdater
                 GitHubPageUrl = ghPage,
                 GiteeUpdateUrl = gUpd,
                 GiteeUpdateSha256 = gitee.UpdateSha256,
-                GiteePageUrl = gPage
+                GiteePageUrl = gPage,
+                GitHubUpdateSize = sameVersion && github is not null ? github.UpdateSize : 0,
+                GiteeUpdateSize = gitee.UpdateSize
             };
         }
         else
@@ -253,7 +272,8 @@ public static class CyreneUpdater
                 GitHubPageUrl = ghPage,
                 GiteeUpdateUrl = sameVersion && gitee is not null ? gitee.UpdateUrl : "",
                 GiteeUpdateSha256 = sameVersion && gitee is not null ? gitee.UpdateSha256 : "",
-                GiteePageUrl = gitee?.PageUrl ?? GiteeReleasesPageUrl
+                GiteePageUrl = gitee?.PageUrl ?? GiteeReleasesPageUrl,
+                GiteeUpdateSize = sameVersion && gitee is not null ? gitee.UpdateSize : 0
             };
         }
     }

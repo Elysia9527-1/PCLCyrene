@@ -7,7 +7,7 @@
 
 ## 功能
 
-- 当前版本 V1.23.0：真实系统托盘、启动前存档自动备份、实时日志中心、像素编辑器增强与下载源可视化
+- 当前版本 V1.24.0：Modrinth 模组更新、整合包差异更新、任务级限速 / 暂停、种子传送路线与多账号凭据加密
 - 粉色 / 蓝色主题可切换（默认蓝），配色实验室支持自定义色相、彩度、明暗、压暗和圆角
 - 首页时光 Hero、下载指挥台、种子地图 / 种子手账、版本回滚保险箱
 - 在线更新（GitHub Releases / Gitee 双源）与本地更新包
@@ -21,7 +21,7 @@
 ## 下载
 
 见 [Releases](https://github.com/Elysia9527-1/PCLCyrene/releases)：
-CyreneLauncher-Setup-1.23.0.exe（安装包）、CyreneLauncher-Update-1.23.0.zip（更新包）。
+CyreneLauncher-Setup-1.24.0.exe（安装包）、CyreneLauncher-Update-1.24.0.zip（更新包）。
 
 国内源码镜像：[gitee.com/ggoidzuuen/pcl-cryene](https://gitee.com/ggoidzuuen/pcl-cryene)；启动器内检查更新会同时查询 Gitee 与 GitHub，下载时 Gitee 优先、失败自动回退 GitHub。
 

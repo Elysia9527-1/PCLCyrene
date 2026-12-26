@@ -312,9 +312,12 @@ public class WindowUpdateDialog : Window
         Grid.SetColumn(logLeft, 0);
         logHead.Children.Add(logLeft);
 
+        var metaParts = new List<string> { $"已加载 {logCount} 份更新记录" };
+        if (_feed.UpdateSize > 0) metaParts.Add($"更新包 {_feed.UpdateSize / 1048576.0:0.0} MB");
+        if (_feed.PublishedAt.HasValue) metaParts.Add(_feed.PublishedAt.Value.LocalDateTime.ToString("MM-dd HH:mm") + " 发布");
         var logRight = new TextBlock
         {
-            Text = $"已加载 {logCount} 份更新记录", FontSize = 10.5, Foreground = Sub,
+            Text = string.Join(" · ", metaParts), FontSize = 10.5, Foreground = Sub,
             VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 0, 0, 2)
         };
@@ -368,7 +371,7 @@ public class WindowUpdateDialog : Window
                 new Point(0, 0), new Point(0, 1)),
             "GitHub Releases", "海外",
             ghReady
-                ? "从 GitHub 官方 Release 下载更新包 · 海外线路，国内可能慢一点"
+                ? "从 GitHub 官方 Release 下载更新包" + (_feed.GitHubUpdateSize > 0 ? $" · {_feed.GitHubUpdateSize / 1048576.0:0.0} MB" : "") + " · 海外线路，国内可能慢一点"
                 : "这个版本还没有上传 GitHub 更新包，可以试试右边的 Gitee",
             _btnGitHub));
 
@@ -382,7 +385,7 @@ public class WindowUpdateDialog : Window
                 new Point(0, 0), new Point(0, 1)),
             "Gitee 仓库", "国内",
             giteeReady
-                ? "从 Gitee 仓库下载更新包 · 国内线路，下载更快"
+                ? "从 Gitee 仓库下载更新包" + (_feed.GiteeUpdateSize > 0 ? $" · {_feed.GiteeUpdateSize / 1048576.0:0.0} MB" : "") + " · 国内线路，下载更快"
                 : "这个版本还没有上传 Gitee 更新包，可以试试左边的 GitHub",
             _btnGitee));
 
@@ -646,6 +649,12 @@ public class WindowUpdateDialog : Window
 
     private void SetStatus(string text) => _status.Text = text;
 
+    private void MarkRetry(string label)
+    {
+        if (label == "GitHub") _btnGitHub.Content = "重试";
+        else if (label == "Gitee") _btnGitee.Content = "重试";
+    }
+
     private void SetBusy(bool busy)
     {
         _btnGitHub.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_feed.GitHubUpdateUrl);
@@ -694,6 +703,7 @@ public class WindowUpdateDialog : Window
             {
                 SetStatus($"{label}：下载完了但 SHA256 校验没过，更新包已经删掉。可以换另一个通道，或者手动下载。");
                 _bar.Visibility = Visibility.Collapsed;
+                MarkRetry(label);
                 SetBusy(false);
                 return;
             }
@@ -705,6 +715,7 @@ public class WindowUpdateDialog : Window
         {
             SetStatus($"{label} 下载失败：{ex.Message}");
             _bar.Visibility = Visibility.Collapsed;
+            MarkRetry(label);
             SetBusy(false);
         }
     }

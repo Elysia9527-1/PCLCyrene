@@ -151,6 +151,7 @@ public sealed class WindowSeedJournal : Window
         actions.Children.Add(_star);
         actions.Children.Add(Button("打开种子地图", OpenMap, false));
         actions.Children.Add(Button("导出竖版分享卡", ExportCard, false));
+        actions.Children.Add(Button("生成传送路线", PlanRoute, false));
         stack.Children.Add(actions);
 
         stack.Children.Add(Section("旅途备注"));
@@ -291,6 +292,38 @@ public sealed class WindowSeedJournal : Window
     {
         if (_selected == null) return;
         new WindowSeedQuery(_selected.Seed, _selected.Version) { Owner = this }.Show();
+    }
+
+    private void PlanRoute()
+    {
+        if (_selected == null) return;
+        var pins = _selected.Pins.Where(p => !p.Done).ToList();
+        if (pins.Count == 0)
+        {
+            _status.Text = "没有未完成的地点标签，先在地点标签里添加或取消完成状态。";
+            return;
+        }
+        var order = new List<string> { "主世界", "下界", "末地" };
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"# 种子 {_selected.Seed} · {_selected.Version} · 传送路线");
+        sb.AppendLine("# 每行是一条 /tp 指令；跨维度请先切换维度。");
+        foreach (var dim in pins.Select(p => p.Dim).Distinct().OrderBy(d => { int i = order.IndexOf(d); return i < 0 ? 99 : i; }))
+        {
+            var group = pins.Where(p => p.Dim == dim).ToList();
+            int cx = 0, cz = 0;
+            sb.AppendLine($"# —— {dim} ——");
+            while (group.Count > 0)
+            {
+                var next = group.OrderBy(p => Math.Pow(p.X - cx, 2) + Math.Pow(p.Z - cz, 2)).First();
+                sb.AppendLine($"/tp @s {next.X} 128 {next.Z}  # {next.Name}（距离约 {Math.Round(Math.Sqrt(Math.Pow(next.X - cx, 2) + Math.Pow(next.Z - cz, 2)))} 格）");
+                cx = next.X; cz = next.Z;
+                group.Remove(next);
+            }
+        }
+        string route = sb.ToString();
+        try { Clipboard.SetText(route); } catch { }
+        _status.Text = $"已生成 {pins.Count} 个未完成地点的传送路线并复制到剪贴板。";
+        MessageBox.Show(this, route, "传送路线", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ExportCard()

@@ -522,9 +522,10 @@ public sealed class WindowCyreneHub : Window
             Children =
             {
                 H("整合包与队列", 15),
-                Note("下载已自动分文件记录状态，可暂停后恢复；整合包的差异更新由导入页按文件哈希判断。"),
+                Note("下载已自动分文件记录状态，可暂停后恢复；整合包差异更新点右边按钮，按 .mrpack 里的 SHA1 只下变化的文件。"),
                 Row(
                     Btn("导入整合包", () => { HubServices.LaunchInstallZip(); Say("已在主窗口打开导入流程"); }),
+                    Btn("整合包差异更新", () => Open(new WindowModpackDiff()), true),
                     Btn("资源包 / 光影库", () => Open(new WindowResourceLibrary())),
                     Btn("下载任务管理", () => Say("请到主窗口 下载 → 任务管理 查看队列。"))
                 )
@@ -548,6 +549,67 @@ public sealed class WindowCyreneHub : Window
                     Btn("打开日志中心", () => Open(new WindowLiveLog())))
             }
         }));
+
+        var taskBox = new StackPanel();
+        Action refreshTaskRows = null!;
+        refreshTaskRows = () =>
+        {
+            taskBox.Children.Clear();
+            var keys = DownloadResourceManager.ActiveTaskKeys();
+            if (keys.Count == 0)
+            {
+                taskBox.Children.Add(Note("当前没有进行中的下载任务。开始下载版本或整合包后回到这里刷新，就能按任务暂停或限速。"));
+                return;
+            }
+            foreach (var key in keys)
+            {
+                var k = key;
+                bool paused = DownloadResourceManager.IsTaskPaused(k);
+                var limitText = new TextBox { Width = 74, Text = Math.Round(DownloadResourceManager.GetTaskSpeedLimit(k) / 1024d).ToString("F0"), Margin = new Thickness(0, 0, 6, 0) };
+                taskBox.Children.Add(Row(
+                    new TextBlock { Text = (paused ? "⏸ " : "▶ ") + k, Width = 190, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = "限速 KB/s（0 不限）", VerticalAlignment = VerticalAlignment.Center },
+                    limitText,
+                    Btn("应用限速", () =>
+                    {
+                        if (!double.TryParse(limitText.Text, out var kb) || kb < 0) { Say("请输入不小于 0 的数字"); return; }
+                        DownloadResourceManager.SetTaskSpeedLimit(k, kb * 1024d);
+                        Say(k + " 限速已设为 " + (kb <= 0 ? "不限速" : kb.ToString("F0") + " KB/s"));
+                    }),
+                    Btn(paused ? "继续" : "暂停", () =>
+                    {
+                        DownloadResourceManager.SetTaskPaused(k, !DownloadResourceManager.IsTaskPaused(k));
+                        refreshTaskRows();
+                    }),
+                    Btn("优先（暂停其他）", () =>
+                    {
+                        foreach (var other in DownloadResourceManager.ActiveTaskKeys())
+                            if (!string.Equals(other, k, StringComparison.OrdinalIgnoreCase))
+                                DownloadResourceManager.SetTaskPaused(other, true);
+                        DownloadResourceManager.SetTaskPaused(k, false);
+                        refreshTaskRows();
+                        Say(k + " 已设为优先下载，其余进行中的任务已暂时让出带宽");
+                    }, false)
+                ));
+            }
+        };
+        refreshTaskRows();
+        root.Children.Add(Card(new StackPanel
+        {
+            Children =
+            {
+                H("任务级暂停与单任务限速", 15),
+                Note("按实例、资源文件、依赖库等下载组分别暂停或限速；全局暂停按钮依然对所有任务生效。"),
+                taskBox,
+                Row(Btn("刷新任务列表", refreshTaskRows, true),
+                    Btn("清空单任务限速", () =>
+                    {
+                        foreach (var key in DownloadResourceManager.ActiveTaskKeys()) DownloadResourceManager.SetTaskSpeedLimit(key, 0);
+                        refreshTaskRows();
+                        Say("已清空进行中任务的单独限速");
+                    }))
+            }
+        }));
         return root;
     }
 
@@ -569,7 +631,7 @@ public sealed class WindowCyreneHub : Window
                 Row(
                     Btn("打开模组管理器", () => { var i = Pick(); if (i != null) Open(new WindowModManager(i)); }, true),
                     Btn("资源包 / 光影 / 数据包", () => { var i = Pick(); if (i != null) Open(new WindowPackManager(i)); }),
-                    Btn("Modrinth 更新检查", () => Open(new WindowModUpdate())),
+                    Btn("Modrinth 更新与前置", () => { var i = Pick(); if (i != null) Open(new WindowModrinthUpdater(i)); }),
                     Btn("一键禁用重复模组", () => { var i = Pick(); if (i == null) return; int n = HubServices.DisableDuplicateMods(i); Say(n == 0 ? "没有发现重复模组" : $"已禁用 {n} 个重复项，保留最新版本"); }),
                     Btn("备份模组", () => { var i = Pick(); if (i == null) return; string f = HubServices.BackupMods(i); Say("模组已备份：" + f); }),
                     Btn("依赖冲突检查", () => { var i = Pick(); if (i == null) return; var issues = HubServices.DependencyIssues(i); MessageBox.Show(this, issues.Count == 0 ? "没有发现缺失前置或重复模组。" : string.Join("\n", issues), "依赖检查"); })
@@ -597,6 +659,7 @@ public sealed class WindowCyreneHub : Window
             {
                 H("多账号面板", 15),
                 Note("当前：" + (current == null ? "未选择" : current.UserName + "（" + current.ProfileType + "）")),
+                Note("账号令牌与密码由 Windows CNG / DPAPI（当前用户）加密保存，不落明文；这里只展示账号列表，不会回显任何密钥。已配置令牌的账号：" + profiles.Count(p => !string.IsNullOrWhiteSpace(p.AccessToken)) + " 个。"),
                 new TextBlock { Text = string.Join("\n", profiles.Select(p => ((p.ProfileId == current?.ProfileId) ? "● " : "○ ") + p.UserName + "  ·  " + p.ProfileType)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) },
                 Row(
                     Btn("新建 / 切换离线账号", () =>

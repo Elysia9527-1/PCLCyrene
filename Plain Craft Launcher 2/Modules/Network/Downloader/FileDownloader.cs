@@ -42,9 +42,33 @@ public static class FileDownloader
         DownloadAsync(urls, localPath, useBrowserUserAgent, customUserAgent).GetAwaiter().GetResult();
     }
 
+    private static string TaskKeyForPath(string localPath)
+    {
+        var marker = "\\versions\\";
+        var idx = localPath.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (idx >= 0)
+        {
+            var rest = localPath.Substring(idx + marker.Length);
+            var cut = rest.IndexOfAny(new[] { '\\', '/' });
+            var name = cut > 0 ? rest.Substring(0, cut) : rest;
+            return "实例:" + name;
+        }
+        var lower = localPath.ToLowerInvariant();
+        if (lower.Contains("\\assets\\")) return "资源文件";
+        if (lower.Contains("\\libraries\\")) return "依赖库";
+        if (lower.Contains("\\mods\\")) return "模组";
+        if (lower.Contains("\\resourcepacks\\") || lower.Contains("\\shaderpacks\\")) return "资源包与光影";
+        return "其他下载";
+    }
+
     private static async Task DownloadCoreAsync(IEnumerable<string> urls, string localPath, bool useBrowserUserAgent,
         string customUserAgent, CancellationToken cancellationToken, bool enableParallelChunks, DownloadFile? trackedFile)
     {
+        var taskKey = TaskKeyForPath(localPath);
+        DownloadResourceManager.SetCurrentTask(taskKey);
+        DownloadResourceManager.EnterTask(taskKey);
+        try
+        {
         var urlList = urls.Select(url => RequestSigning.SecretCdnSign(url.Trim())).Where(url => !string.IsNullOrWhiteSpace(url))
             .Distinct().ToList();
         if (urlList.Count == 0)
@@ -94,6 +118,11 @@ public static class FileDownloader
         }
 
         throw new IOException($"下载失败：{localPath}", lastException);
+        }
+        finally
+        {
+            DownloadResourceManager.ExitTask(taskKey);
+        }
     }
 
     private static async Task DownloadSingleAsync(string url, string localPath, bool useBrowserUserAgent,

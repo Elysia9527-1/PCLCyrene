@@ -50,6 +50,21 @@ internal static class DownloadResourceManager
     private static readonly Lock PauseLock = new();
     private static TaskCompletionSource _resumeSignal = CreateResumeSignal();
     private static bool _isPaused;
+    private static readonly AsyncLocal<string?> TaskKey = new();
+    private static readonly Dictionary<string, TaskPauseState> TaskPauses = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, int> ActiveTaskRefs = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, SpeedBucket> TaskSpeedBuckets = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, double> TaskSpeedLimits = new(StringComparer.OrdinalIgnoreCase);
+    private sealed class TaskPauseState
+    {
+        public bool Paused;
+        public TaskCompletionSource Signal = CreateResumeSignal();
+    }
+    private sealed class SpeedBucket
+    {
+        public double Tokens = ThrottleBurstBytes;
+        public long LastTick;
+    }
 
     public static bool IsPaused
     {
@@ -74,13 +89,152 @@ internal static class DownloadResourceManager
 
     public static Task WaitIfPausedAsync(CancellationToken cancellationToken)
     {
-        Task waitTask;
+        return WaitIfPausedCoreAsync(cancellationToken);
+    }
+
+    private static async Task WaitIfPausedCoreAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            Task waitTask;
+            lock (PauseLock)
+            {
+                if (_isPaused)
+                {
+                    waitTask = _resumeSignal.Task;
+                }
+                else
+                {
+                    var key = TaskKey.Value;
+                    if (key != null && TaskPauses.TryGetValue(key, out var state) && state.Paused)
+                        waitTask = state.Signal.Task;
+                    else
+                        return;
+                }
+            }
+            await waitTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public static string? CurrentTaskKey => TaskKey.Value;
+
+    public static void SetCurrentTask(string? key) => TaskKey.Value = key;
+
+    public static void EnterTask(string key)
+    {
+        ActiveTaskRefs.AddOrUpdate(key, 1, (_, old) => old + 1);
+    }
+
+    public static void ExitTask(string key)
+    {
+        while (true)
+        {
+            if (!ActiveTaskRefs.TryGetValue(key, out var old)) return;
+            if (old <= 1)
+            {
+                if (((ICollection<KeyValuePair<string, int>>)ActiveTaskRefs).Remove(new KeyValuePair<string, int>(key, old)))
+                    return;
+            }
+            else if (ActiveTaskRefs.TryUpdate(key, old - 1, old))
+            {
+                return;
+            }
+        }
+    }
+
+    public static List<string> ActiveTaskKeys() => ActiveTaskRefs.Keys.OrderBy(k => k).ToList();
+
+    public static bool IsTaskPaused(string key)
+    {
+        lock (PauseLock) return TaskPauses.TryGetValue(key, out var state) && state.Paused;
+    }
+
+    public static void SetTaskPaused(string key, bool paused)
+    {
+        TaskCompletionSource? signal = null;
         lock (PauseLock)
         {
-            if (!_isPaused) return Task.CompletedTask;
-            waitTask = _resumeSignal.Task;
+            if (!TaskPauses.TryGetValue(key, out var state))
+            {
+                if (!paused) return;
+                state = new TaskPauseState();
+                TaskPauses[key] = state;
+            }
+            if (state.Paused == paused) return;
+            state.Paused = paused;
+            if (!paused)
+            {
+                signal = state.Signal;
+                state.Signal = CreateResumeSignal();
+            }
         }
-        return waitTask.WaitAsync(cancellationToken);
+        signal?.TrySetResult();
+    }
+
+    public static double GetTaskSpeedLimit(string key)
+    {
+        lock (PauseLock) return TaskSpeedLimits.TryGetValue(key, out var limit) ? limit : 0;
+    }
+
+    public static void SetTaskSpeedLimit(string key, double bytesPerSecond)
+    {
+        lock (PauseLock)
+        {
+            if (bytesPerSecond > 0)
+            {
+                TaskSpeedLimits[key] = bytesPerSecond;
+                if (!TaskSpeedBuckets.ContainsKey(key))
+                    TaskSpeedBuckets[key] = new SpeedBucket { LastTick = Stopwatch.GetTimestamp() };
+            }
+            else
+            {
+                TaskSpeedLimits.Remove(key);
+                TaskSpeedBuckets.Remove(key);
+            }
+        }
+    }
+
+    private static async Task TaskThrottleAsync(string key, int bytes, double limit, CancellationToken ct)
+    {
+        SpeedBucket bucket;
+        long waitTicks;
+        lock (PauseLock)
+        {
+            if (!TaskSpeedLimits.TryGetValue(key, out var currentLimit) || currentLimit <= 0) return;
+            limit = currentLimit;
+            if (!TaskSpeedBuckets.TryGetValue(key, out bucket!))
+            {
+                bucket = new SpeedBucket { LastTick = Stopwatch.GetTimestamp(), Tokens = ThrottleBurstBytes };
+                TaskSpeedBuckets[key] = bucket;
+            }
+            var now = Stopwatch.GetTimestamp();
+            var elapsed = now - bucket.LastTick;
+            if (elapsed > 0)
+            {
+                bucket.Tokens = Math.Min(ThrottleBurstBytes, bucket.Tokens + elapsed * limit / Stopwatch.Frequency);
+                bucket.LastTick = now;
+            }
+            bucket.Tokens -= bytes;
+            if (bucket.Tokens >= 0) return;
+            waitTicks = (long)Math.Ceiling(-bucket.Tokens * Stopwatch.Frequency / limit);
+        }
+        var deadline = Stopwatch.GetTimestamp() + waitTicks;
+        while (true)
+        {
+            var remaining = deadline - Stopwatch.GetTimestamp();
+            if (remaining <= 0) break;
+            lock (PauseLock)
+            {
+                if (!TaskSpeedLimits.TryGetValue(key, out var latestLimit) || latestLimit <= 0) break;
+                if (Math.Abs(latestLimit - limit) > 1)
+                {
+                    limit = latestLimit;
+                    deadline = Stopwatch.GetTimestamp() + (long)Math.Ceiling(Math.Max(0, -bucket.Tokens) * Stopwatch.Frequency / limit);
+                }
+            }
+            var chunkMs = Math.Max(1L, (long)Math.Ceiling(Math.Min(remaining, Stopwatch.Frequency / 50d) * 1000d / Stopwatch.Frequency));
+            await Task.Delay(TimeSpan.FromMilliseconds(chunkMs), ct).ConfigureAwait(false);
+        }
     }
 
     private static TaskCompletionSource CreateResumeSignal() =>
@@ -145,6 +299,16 @@ internal static class DownloadResourceManager
 
     public static async Task ThrottleAsync(int bytes, CancellationToken ct)
     {
+        var taskKey = TaskKey.Value;
+        if (taskKey != null && bytes > 0)
+        {
+            var taskLimit = GetTaskSpeedLimit(taskKey);
+            if (taskLimit > 0)
+            {
+                await TaskThrottleAsync(taskKey, bytes, taskLimit, ct).ConfigureAwait(false);
+                return;
+            }
+        }
         var limitHigh = ModNet.NetTaskSpeedLimitHigh;
         if (limitHigh <= 0 || bytes <= 0)
         {
