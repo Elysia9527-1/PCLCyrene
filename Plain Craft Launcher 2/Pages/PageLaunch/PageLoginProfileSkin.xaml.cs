@@ -22,6 +22,8 @@ public partial class PageLoginProfileSkin
         Skin.Click += (_, _) => OpenSkinMenu();
         Skin.SkinLoaded += (_, _) => Skin3D.SetSkin(Skin.SkinSource);
         Skin3D.Click += (_, _) => OpenSkinMenu();
+        MySkin3D.ActiveCapeChanged += alias =>
+            Dispatcher.BeginInvoke(new Action(() => Skin3D.SetCape(alias)));
     }
 
     private bool _skin3D;
@@ -80,6 +82,8 @@ public partial class PageLoginProfileSkin
         }
 
         Skin.loader.Start(isForceRestart: true);
+        MySkin3D.SyncActiveCape();
+        Skin3D.SetCape(MySkin3D.ActiveCapeAlias);
         TextName.Text = profile.UserName;
         TextType.Text = ProfileUi.GetProfileInfo(profile);
     }

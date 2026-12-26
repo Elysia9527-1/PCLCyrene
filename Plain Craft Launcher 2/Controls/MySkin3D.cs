@@ -23,18 +23,33 @@ public sealed class MySkin3D : Grid
     private readonly PerspectiveCamera _camera;
     private readonly Model3DGroup _character = new();
     private readonly Dictionary<string, GeometryModel3D> _parts = new();
+    private readonly Dictionary<string, GeometryModel3D> _outerParts = new();
     private readonly AxisAngleRotation3D _yawRotation = new(new Vector3D(0, 1, 0), 0d);
     private readonly AxisAngleRotation3D _pitchRotation = new(new Vector3D(1, 0, 0), 0d);
     private readonly AxisAngleRotation3D _rightArmRotation = new(new Vector3D(0, 0, 1), -6d);
     private readonly AxisAngleRotation3D _leftArmRotation = new(new Vector3D(0, 0, 1), 6d);
-    private readonly ImageBrush _skinBrush = new() { Stretch = Stretch.Fill };
+    private readonly ImageBrush _skinBrush = new()
+    {
+        Stretch = Stretch.Fill,
+        ViewboxUnits = BrushMappingMode.Absolute,
+        ViewportUnits = BrushMappingMode.Absolute
+    };
     private readonly DiffuseMaterial _skinMaterial;
-    private readonly ImageBrush _capeBrush = new() { Stretch = Stretch.Fill };
+    private readonly ImageBrush _capeBrush = new()
+    {
+        Stretch = Stretch.Fill,
+        ViewboxUnits = BrushMappingMode.Absolute,
+        ViewportUnits = BrushMappingMode.Absolute
+    };
     private readonly DiffuseMaterial _capeMaterial;
     private readonly GeometryModel3D _capeModel = new();
 
+    private static bool _activeCapeLoaded;
+    private static string? _activeCapeAlias;
+    private static Rect _capeViewbox;
     private BitmapSource? _skin;
     private bool _hasSkin;
+    private bool _hasCape;
     private bool _capeVisible = true;
     private int _poseIndex;
     private double _cameraDistance = 56d;
@@ -52,6 +67,8 @@ public sealed class MySkin3D : Grid
 
         _skinMaterial = new DiffuseMaterial(_skinBrush);
         _capeMaterial = new DiffuseMaterial(_capeBrush);
+        RenderOptions.SetBitmapScalingMode(_skinBrush, BitmapScalingMode.NearestNeighbor);
+        RenderOptions.SetBitmapScalingMode(_capeBrush, BitmapScalingMode.NearestNeighbor);
         _camera = new PerspectiveCamera(new Point3D(0, 0, _cameraDistance), new Vector3D(0, 0, -1),
             new Vector3D(0, 1, 0), 36d);
         _viewport.Camera = _camera;
@@ -65,10 +82,10 @@ public sealed class MySkin3D : Grid
         AddPart("LeftLeg", new Vector3D(2, -4, 0));
 
         // 披风先放在身体背后，开关只是把它从模型组里拿掉/放回去。
+        // 真实披风由 SetCape(alias) 决定；未选披风时不显示假披风。
         _capeModel.Geometry = BuildCapeMesh();
         _capeModel.Material = _capeMaterial;
         _capeModel.BackMaterial = _capeMaterial;
-        _capeBrush.ImageSource = BuildCapeTexture();
         _character.Children.Add(_capeModel);
 
         var modelTransform = new Transform3DGroup();
@@ -86,6 +103,7 @@ public sealed class MySkin3D : Grid
         PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
         PreviewMouseWheel += OnPreviewMouseWheel;
         MouseLeave += OnMouseLeave;
+        UpdateCapePresence();
     }
 
     /// <summary>点击（没有发生拖动）时触发，让账户卡去打开原有皮肤菜单。</summary>
@@ -131,6 +149,11 @@ public sealed class MySkin3D : Grid
 
         if (!_hasSkin)
         {
+            foreach (var outer in _outerParts.Values)
+            {
+                outer.Material = null;
+                outer.BackMaterial = null;
+            }
             UpdateCapePresence();
             return;
         }
@@ -138,27 +161,31 @@ public sealed class MySkin3D : Grid
         double width = skin!.PixelWidth;
         double height = skin.PixelHeight;
         var legacy = height < 64;
+        var scale = width / 64d;
+        // ImageBrush 使用绝对坐标映射，mesh 的 UV 直接使用贴图像素坐标。
+        _skinBrush.Viewbox = new Rect(0, 0, width, height);
+        _skinBrush.Viewport = new Rect(0, 0, width, height);
 
-        SetPartGeometry("Head", 8, 8, 8, width, height,
+        SetPartGeometry("Head", 8, 8, 8, scale,
             new UvRect(8, 8, 8, 8), new UvRect(24, 8, 8, 8), new UvRect(0, 8, 8, 8),
             new UvRect(16, 8, 8, 8), new UvRect(8, 0, 8, 8), new UvRect(16, 0, 8, 8));
-        SetPartGeometry("Body", 8, 12, 4, width, height,
+        SetPartGeometry("Body", 8, 12, 4, scale,
             new UvRect(20, 20, 8, 12), new UvRect(32, 20, 8, 12), new UvRect(16, 20, 4, 12),
             new UvRect(28, 20, 4, 12), new UvRect(20, 16, 8, 4), new UvRect(28, 16, 8, 4));
-        SetPartGeometry("RightArm", 4, 12, 4, width, height,
+        SetPartGeometry("RightArm", 4, 12, 4, scale,
             new UvRect(44, 20, 4, 12), new UvRect(52, 20, 4, 12), new UvRect(40, 20, 4, 12),
             new UvRect(48, 20, 4, 12), new UvRect(44, 16, 4, 4), new UvRect(48, 16, 4, 4));
-        SetPartGeometry("LeftArm", 4, 12, 4, width, height,
+        SetPartGeometry("LeftArm", 4, 12, 4, scale,
             legacy ? new UvRect(44, 20, 4, 12) : new UvRect(36, 52, 4, 12),
             legacy ? new UvRect(52, 20, 4, 12) : new UvRect(44, 52, 4, 12),
             legacy ? new UvRect(40, 20, 4, 12) : new UvRect(32, 52, 4, 12),
             legacy ? new UvRect(48, 20, 4, 12) : new UvRect(40, 52, 4, 12),
             legacy ? new UvRect(44, 16, 4, 4) : new UvRect(36, 48, 4, 4),
             legacy ? new UvRect(48, 16, 4, 4) : new UvRect(40, 48, 4, 4));
-        SetPartGeometry("RightLeg", 4, 12, 4, width, height,
+        SetPartGeometry("RightLeg", 4, 12, 4, scale,
             new UvRect(4, 20, 4, 12), new UvRect(12, 20, 4, 12), new UvRect(0, 20, 4, 12),
             new UvRect(8, 20, 4, 12), new UvRect(4, 16, 4, 4), new UvRect(8, 16, 4, 4));
-        SetPartGeometry("LeftLeg", 4, 12, 4, width, height,
+        SetPartGeometry("LeftLeg", 4, 12, 4, scale,
             legacy ? new UvRect(4, 20, 4, 12) : new UvRect(20, 52, 4, 12),
             legacy ? new UvRect(12, 20, 4, 12) : new UvRect(28, 52, 4, 12),
             legacy ? new UvRect(0, 20, 4, 12) : new UvRect(16, 52, 4, 12),
@@ -166,29 +193,83 @@ public sealed class MySkin3D : Grid
             legacy ? new UvRect(4, 16, 4, 4) : new UvRect(20, 48, 4, 4),
             legacy ? new UvRect(8, 16, 4, 4) : new UvRect(24, 48, 4, 4));
 
+        // 外套层（overlay）：头层在旧版皮肤里也有，其余层只在 64 高皮肤中存在。
+        SetOuterGeometry("Head", 8, 8, 8, 0.5, scale,
+            new UvRect(40, 8, 8, 8), new UvRect(56, 8, 8, 8), new UvRect(32, 8, 8, 8),
+            new UvRect(48, 8, 8, 8), new UvRect(40, 0, 8, 8), new UvRect(48, 0, 8, 8));
+        if (!legacy)
+        {
+            SetOuterGeometry("Body", 8, 12, 4, 0.25, scale,
+                new UvRect(20, 36, 8, 12), new UvRect(32, 36, 8, 12), new UvRect(16, 36, 4, 12),
+                new UvRect(28, 36, 4, 12), new UvRect(20, 32, 8, 4), new UvRect(28, 32, 8, 4));
+            SetOuterGeometry("RightArm", 4, 12, 4, 0.25, scale,
+                new UvRect(44, 36, 4, 12), new UvRect(52, 36, 4, 12), new UvRect(40, 36, 4, 12),
+                new UvRect(48, 36, 4, 12), new UvRect(44, 32, 4, 4), new UvRect(48, 32, 4, 4));
+            SetOuterGeometry("LeftArm", 4, 12, 4, 0.25, scale,
+                new UvRect(52, 52, 4, 12), new UvRect(60, 52, 4, 12), new UvRect(48, 52, 4, 12),
+                new UvRect(56, 52, 4, 12), new UvRect(52, 48, 4, 4), new UvRect(56, 48, 4, 4));
+            SetOuterGeometry("RightLeg", 4, 12, 4, 0.25, scale,
+                new UvRect(4, 36, 4, 12), new UvRect(12, 36, 4, 12), new UvRect(0, 36, 4, 12),
+                new UvRect(8, 36, 4, 12), new UvRect(4, 32, 4, 4), new UvRect(8, 32, 4, 4));
+            SetOuterGeometry("LeftLeg", 4, 12, 4, 0.25, scale,
+                new UvRect(4, 52, 4, 12), new UvRect(12, 52, 4, 12), new UvRect(0, 52, 4, 12),
+                new UvRect(8, 52, 4, 12), new UvRect(4, 48, 4, 4), new UvRect(8, 48, 4, 4));
+        }
+        else
+        {
+            foreach (var key in _outerParts.Keys.Where(k => k != "Head").ToArray())
+            {
+                _outerParts[key].Material = null;
+                _outerParts[key].BackMaterial = null;
+                _outerParts[key].Geometry = null;
+            }
+        }
+
         UpdateCapePresence();
     }
 
     private void AddPart(string key, Vector3D pivot, AxisAngleRotation3D? limbRotation = null)
     {
         var model = new GeometryModel3D();
-        var transform = new Transform3DGroup();
-        if (limbRotation is not null)
-            transform.Children.Add(new RotateTransform3D(limbRotation));
-        transform.Children.Add(new TranslateTransform3D(pivot));
+        var transform = CreatePartTransform(pivot, limbRotation, 0d);
         model.Transform = transform;
         _parts[key] = model;
         _character.Children.Add(model);
+
+        var outer = new GeometryModel3D();
+        var inflate = key == "Head" ? 0.5d : 0.25d;
+        outer.Transform = CreatePartTransform(pivot, limbRotation, inflate);
+        _outerParts[key] = outer;
+        _character.Children.Add(outer);
     }
 
-    private void SetPartGeometry(string key, double w, double h, double d, double texWidth, double texHeight,
+    private static Transform3D CreatePartTransform(Vector3D pivot, AxisAngleRotation3D? limbRotation, double yOffset)
+    {
+        var transform = new Transform3DGroup();
+        if (limbRotation is not null)
+            transform.Children.Add(new RotateTransform3D(limbRotation));
+        transform.Children.Add(new TranslateTransform3D(pivot.X, pivot.Y + yOffset, pivot.Z));
+        return transform;
+    }
+
+    private void SetPartGeometry(string key, double w, double h, double d, double scale,
         UvRect front, UvRect back, UvRect right, UvRect left, UvRect top, UvRect bottom)
     {
-        _parts[key].Geometry = BuildBoxMesh(w, h, d, texWidth, texHeight, front, back, right, left, top, bottom);
+        _parts[key].Geometry = BuildBoxMesh(w, h, d, scale, front, back, right, left, top, bottom);
     }
 
-    private static MeshGeometry3D BuildBoxMesh(double width, double height, double depth, double texWidth,
-        double texHeight, UvRect front, UvRect back, UvRect right, UvRect left, UvRect top, UvRect bottom)
+    private void SetOuterGeometry(string key, double w, double h, double d, double inflate, double scale,
+        UvRect front, UvRect back, UvRect right, UvRect left, UvRect top, UvRect bottom)
+    {
+        var outer = _outerParts[key];
+        outer.Geometry = BuildBoxMesh(w + inflate * 2, h + inflate * 2, d + inflate * 2, scale,
+            front, back, right, left, top, bottom);
+        outer.Material = _hasSkin ? _skinMaterial : null;
+        outer.BackMaterial = null;
+    }
+
+    private static MeshGeometry3D BuildBoxMesh(double width, double height, double depth, double scale,
+        UvRect front, UvRect back, UvRect right, UvRect left, UvRect top, UvRect bottom)
     {
         var mesh = new MeshGeometry3D();
         var x0 = -width / 2d;
@@ -205,10 +286,11 @@ public sealed class MySkin3D : Grid
             mesh.Positions.Add(br);
             mesh.Positions.Add(tr);
             mesh.Positions.Add(tl);
-            var u0 = uv.X / texWidth;
-            var u1 = (uv.X + uv.W) / texWidth;
-            var v0 = uv.Y / texHeight;
-            var v1 = (uv.Y + uv.H) / texHeight;
+            // ImageBrush 的 Viewbox/Viewport 用绝对坐标，UV 即贴图像素坐标。
+            var u0 = uv.X * scale;
+            var u1 = (uv.X + uv.W) * scale;
+            var v0 = uv.Y * scale;
+            var v1 = (uv.Y + uv.H) * scale;
             mesh.TextureCoordinates.Add(new Point(u0, v1));
             mesh.TextureCoordinates.Add(new Point(u1, v1));
             mesh.TextureCoordinates.Add(new Point(u1, v0));
@@ -239,9 +321,10 @@ public sealed class MySkin3D : Grid
         mesh.Positions.Add(new Point3D(x1, y0, z));
         mesh.Positions.Add(new Point3D(x1, y1, z));
         mesh.Positions.Add(new Point3D(x0, y1, z));
-        mesh.TextureCoordinates.Add(new Point(0, 1));
-        mesh.TextureCoordinates.Add(new Point(1, 1));
-        mesh.TextureCoordinates.Add(new Point(1, 0));
+        // 披风正面 UV 使用 10x16 像素坐标，与 SetCape 的 Viewbox/Viewport 对齐。
+        mesh.TextureCoordinates.Add(new Point(0, 16));
+        mesh.TextureCoordinates.Add(new Point(10, 16));
+        mesh.TextureCoordinates.Add(new Point(10, 0));
         mesh.TextureCoordinates.Add(new Point(0, 0));
         mesh.TriangleIndices.Add(0);
         mesh.TriangleIndices.Add(1);
@@ -255,7 +338,7 @@ public sealed class MySkin3D : Grid
 
     private void UpdateCapePresence()
     {
-        var shouldShow = _capeVisible && _hasSkin;
+        var shouldShow = _capeVisible && _hasSkin && _hasCape;
         var attached = _character.Children.Contains(_capeModel);
         if (shouldShow && !attached)
             _character.Children.Add(_capeModel);
@@ -263,78 +346,134 @@ public sealed class MySkin3D : Grid
             _character.Children.Remove(_capeModel);
     }
 
-    private static BitmapSource BuildCapeTexture()
+    public static string? ActiveCapeAlias => _activeCapeAlias;
+
+    public static event Action<string?>? ActiveCapeChanged;
+
+    public static void SetActiveCape(string? alias)
     {
+        alias = string.IsNullOrWhiteSpace(alias) ? null : alias.Trim();
+        _activeCapeAlias = alias;
+        _activeCapeLoaded = true;
         try
         {
             var folder = Path.Combine(ModBase.pathTemp, "Cache", "Capes");
-            if (Directory.Exists(folder))
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "active.txt"), alias ?? "");
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "[Skin3D] 保存当前披风失败", ModBase.LogLevel.Debug);
+        }
+
+        ActiveCapeChanged?.Invoke(alias);
+    }
+
+    /// <summary>从已登录档案的 ProfileJson 或本地记忆文件同步当前生效的披风别名。</summary>
+    public static void SyncActiveCape()
+    {
+        try
+        {
+            if (ModLaunch.mcLoginMsLoader.State == ModBase.LoadState.Finished &&
+                !string.IsNullOrWhiteSpace(ModLaunch.mcLoginMsLoader.output.ProfileJson))
             {
-                var file = Directory.GetFiles(folder, "*-front.png")
-                    .OrderByDescending(File.GetLastWriteTimeUtc)
-                    .FirstOrDefault();
-                if (file is not null)
+                var root = ModBase.GetJson(ModLaunch.mcLoginMsLoader.output.ProfileJson);
+                if (root is System.Text.Json.Nodes.JsonObject obj && obj["capes"] is System.Text.Json.Nodes.JsonArray capes)
                 {
-                    var cached = new BitmapImage();
-                    cached.BeginInit();
-                    cached.CacheOption = BitmapCacheOption.OnLoad;
-                    cached.UriSource = new Uri(file, UriKind.Absolute);
-                    cached.EndInit();
-                    cached.Freeze();
-                    return cached;
+                    string? active = null;
+                    foreach (var item in capes)
+                    {
+                        var state = item?["state"]?.ToString();
+                        if (state is not null && state.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
+                        {
+                            active = item?["alias"]?.ToString();
+                            break;
+                        }
+                    }
+                    if (!string.Equals(active, _activeCapeAlias, StringComparison.Ordinal))
+                    {
+                        _activeCapeAlias = active;
+                        ActiveCapeChanged?.Invoke(active);
+                    }
+                    _activeCapeLoaded = true;
+                    return;
                 }
             }
         }
         catch (Exception ex)
         {
-            ModBase.Log(ex, "[Skin3D] 读取披风缓存失败，使用内置披风", ModBase.LogLevel.Debug);
+            ModBase.Log(ex, "[Skin3D] 从档案读取披风失败", ModBase.LogLevel.Debug);
         }
 
-        const int w = 64;
-        const int h = 32;
-        var pixels = new int[w * h];
-        var top = Color.FromRgb(244, 160, 208);
-        var middle = Color.FromRgb(201, 128, 218);
-        var bottom = Color.FromRgb(112, 90, 190);
-        for (var y = 0; y < h; y++)
+        if (_activeCapeLoaded) return;
+        _activeCapeLoaded = true;
+        try
         {
-            for (var x = 0; x < w; x++)
+            var file = Path.Combine(ModBase.pathTemp, "Cache", "Capes", "active.txt");
+            if (File.Exists(file))
             {
-                var t = y / (double)(h - 1);
-                Color color;
-                if (t < 0.5)
-                {
-                    var k = t / 0.5;
-                    color = Color.FromRgb((byte)(top.R + (middle.R - top.R) * k),
-                        (byte)(top.G + (middle.G - top.G) * k), (byte)(top.B + (middle.B - top.B) * k));
-                }
-                else
-                {
-                    var k = (t - 0.5) / 0.5;
-                    color = Color.FromRgb((byte)(middle.R + (bottom.R - middle.R) * k),
-                        (byte)(middle.G + (bottom.G - middle.G) * k), (byte)(middle.B + (bottom.B - middle.B) * k));
-                }
-
-                // 两侧淡一点，中间亮一点，做成缎带的感觉
-                var shine = Math.Abs(x - (w - 1) / 2d) / (w / 2d);
-                color = Color.FromRgb((byte)Math.Clamp(color.R + 18 * (1 - shine), 0, 255),
-                    (byte)Math.Clamp(color.G + 16 * (1 - shine), 0, 255),
-                    (byte)Math.Clamp(color.B + 20 * (1 - shine), 0, 255));
-                pixels[y * w + x] = (255 << 24) | (color.R << 16) | (color.G << 8) | color.B;
+                var text = File.ReadAllText(file).Trim();
+                _activeCapeAlias = text.Length == 0 ? null : text;
             }
         }
-
-        int[] stars = { 8, 6, 20, 11, 30, 4, 43, 9, 54, 7, 14, 20, 27, 23, 39, 19, 50, 24, 59, 15, 5, 27, 34, 28 };
-        for (var i = 0; i + 1 < stars.Length; i += 2)
+        catch (Exception ex)
         {
-            var idx = stars[i + 1] * w + stars[i];
-            pixels[idx] = unchecked((int)0xFFFFF4FF);
+            ModBase.Log(ex, "[Skin3D] 读取当前披风记忆失败", ModBase.LogLevel.Debug);
+        }
+    }
+
+    /// <summary>设置当前显示的披风；alias 为空或缓存不存在时不显示披风。</summary>
+    public void SetCape(string? alias)
+    {
+        var bitmap = LoadCapeBitmap(alias);
+        if (bitmap is null)
+        {
+            _capeBrush.ImageSource = null;
+            _hasCape = false;
+            UpdateCapePresence();
+            return;
         }
 
-        var bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
-        bitmap.WritePixels(new Int32Rect(0, 0, w, h), pixels, w * 4, 0);
-        bitmap.Freeze();
-        return bitmap;
+        _capeBrush.ImageSource = bitmap;
+        _capeBrush.Viewbox = _capeViewbox;
+        _capeBrush.Viewport = new Rect(0, 0, 10, 16);
+        _hasCape = true;
+        UpdateCapePresence();
+    }
+
+    private static BitmapSource? LoadCapeBitmap(string? alias)
+    {
+        if (string.IsNullOrWhiteSpace(alias)) return null;
+        try
+        {
+            var folder = Path.Combine(ModBase.pathTemp, "Cache", "Capes");
+            var frontFile = Path.Combine(folder, alias + "-front.png");
+            var fullFile = Path.Combine(folder, alias + ".png");
+            string? file = null;
+            if (File.Exists(frontFile))
+            {
+                file = frontFile;
+                _capeViewbox = new Rect(0, 1, 10, 16);
+            }
+            else if (File.Exists(fullFile))
+            {
+                file = fullFile;
+                _capeViewbox = new Rect(1, 1, 10, 16);
+            }
+            if (file is null) return null;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(file, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "[Skin3D] 读取披风贴图失败: " + alias, ModBase.LogLevel.Debug);
+            return null;
+        }
     }
 
     private void ApplyPose()

@@ -513,6 +513,10 @@ public partial class MySkin
                                 LogoScale = 0.8d
                             });
 
+                        // 打开选择框时先同步一次当前生效披风，避免 3D 展示台沿用旧披风或假披风。
+                        var activeCape = skinData["capes"].AsArray().FirstOrDefault(
+                            c => string.Equals(c?["state"]?.ToString(), "ACTIVE", StringComparison.OrdinalIgnoreCase));
+                        MySkin3D.SetActiveCape(activeCape?["alias"]?.ToString());
                         selId = ModMain.MyMsgBoxSelect(selectionControl, Lang.Text("Launch.Skin.Cape.SelectTitle"),
                             Lang.Text("Common.Action.Confirm"), Lang.Text("Common.Action.Cancel"));
                     }
@@ -544,7 +548,12 @@ public partial class MySkin
                         Lang.Text("Launch.Skin.Cape.ChangeFailedWithReason",
                             ((JsonObject)ModBase.GetJson(result))["errorMessage"]), HintType.Error);
                 else
+                {
+                    var selectedIndex = selId.Value;
+                    var selectedCape = selectedIndex <= 0 ? null : skinData["capes"][selectedIndex - 1];
+                    MySkin3D.SetActiveCape(selectedCape?["alias"]?.ToString());
                     HintService.Hint(Lang.Text("Launch.Skin.Cape.ChangeSuccess"), HintType.Success);
+                }
             }
             catch (Exception ex)
             {
