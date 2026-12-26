@@ -31,7 +31,16 @@ internal static class HubKit
             Background = primary ? Accent : new SolidColorBrush(Color.FromRgb(247, 237, 245)),
             Foreground = primary ? Brushes.White : new SolidColorBrush(Color.FromRgb(110, 60, 100))
         };
-        b.Click += (_, _) => a();
+        b.Click += (_, _) =>
+        {
+            try { a(); }
+            catch (Exception ex)
+            {
+                string diag = "";
+                try { diag = HubServices.ExportDiagnostics(); } catch { }
+                MessageBox.Show("这个操作出错了：\n" + ex.Message + (diag.Length > 0 ? "\n\n已自动生成诊断包：\n" + diag : ""), "昔涟工坊");
+            }
+        };
         return b;
     }
     public static WrapPanel Row(params UIElement[] items) { var p = new WrapPanel(); foreach (var i in items) p.Children.Add(i); return p; }
@@ -270,6 +279,8 @@ public sealed class WindowSkinEditor : Window
     private readonly Image _img = new() { Width = 384, Height = 384, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _coord = new() { FontSize = 12, Foreground = Brushes.Gray };
     private readonly TextBox _hex = new() { Text = "#C04482", Width = 90 };
+    private readonly ComboBox _brush = new() { Width = 64, ItemsSource = new[] { "1", "2", "4" }, SelectedIndex = 0 };
+    private readonly Stack<(int x, int y, int argb)> _undo = new();
     private string _path;
     public WindowSkinEditor(string? path = null)
     {
@@ -284,20 +295,14 @@ public sealed class WindowSkinEditor : Window
             HubKit.Btn("打开 PNG", Open, true),
             HubKit.Btn("保存", Save),
             HubKit.Btn("另存到皮肤库", () => { string n = HubKit.Ask("保存名称", "my-skin"); if (n.Length == 0 || _bmp == null) return; _path = Path.Combine(HubServices.SkinLibraryDir, HubServices.SafeName(n) + ".png"); Save(); }),
-            new TextBlock { Text = "颜色 ", VerticalAlignment = VerticalAlignment.Center }, _hex
+            new TextBlock { Text = "颜色 ", VerticalAlignment = VerticalAlignment.Center }, _hex,
+            new TextBlock { Text = "  笔刷 ", VerticalAlignment = VerticalAlignment.Center }, _brush,
+            HubKit.Btn("填充", () => { if (_bmp == null || !TryColor(_hex.Text, out var c)) return; Fill(c); }),
+            HubKit.Btn("撤销", Undo)
         ));
         _img.Width = 384; _img.Height = 384;
-        _img.MouseLeftButtonDown += (_, e) =>
-        {
-            if (_bmp == null) return;
-            var p = e.GetPosition(_img);
-            int x = (int)(p.X / _img.ActualWidth * _bmp.PixelWidth);
-            int y = (int)(p.Y / _img.ActualHeight * _bmp.PixelHeight);
-            if (x < 0 || y < 0 || x >= _bmp.PixelWidth || y >= _bmp.PixelHeight) return;
-            if (!TryColor(_hex.Text, out var c)) return;
-            _bmp.WritePixels(new Int32Rect(x, y, 1, 1), new[] { (int)((uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B) }, 4, 0);
-            _coord.Text = "像素 (" + x + ", " + y + ")";
-        };
+        _img.MouseLeftButtonDown += (_, e) => PaintAt(e.GetPosition(_img), false);
+        _img.MouseRightButtonDown += (_, e) => { PaintAt(e.GetPosition(_img), true); e.Handled = true; };
         _img.MouseMove += (_, e) =>
         {
             if (_bmp == null) return;
@@ -325,6 +330,64 @@ public sealed class WindowSkinEditor : Window
         var dec = CreateDecoded(path);
         _bmp = new WriteableBitmap(dec);
         _img.Source = _bmp;
+        _undo.Clear();
+    }
+
+    private void PaintAt(Point p, bool erase)
+    {
+        if (_bmp == null) return;
+        int x = (int)(p.X / _img.ActualWidth * _bmp.PixelWidth);
+        int y = (int)(p.Y / _img.ActualHeight * _bmp.PixelHeight);
+        if (x < 0 || y < 0 || x >= _bmp.PixelWidth || y >= _bmp.PixelHeight) return;
+        Color c;
+        if (erase) c = Color.FromArgb(0, 0, 0, 0);
+        else if (!TryColor(_hex.Text, out c)) return;
+        int size = int.TryParse(_brush.SelectedItem as string, out var s) ? s : 1;
+        int argb = (int)((uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B);
+        for (int dy = 0; dy < size; dy++)
+        for (int dx = 0; dx < size; dx++)
+        {
+            int px = x + dx, py = y + dy;
+            if (px >= _bmp.PixelWidth || py >= _bmp.PixelHeight) continue;
+            var old = new byte[4];
+            _bmp.CopyPixels(new Int32Rect(px, py, 1, 1), old, 4, 0);
+            int oldArgb = BitConverter.ToInt32(old, 0);
+            if (oldArgb == argb) continue;
+            _undo.Push((px, py, oldArgb));
+            _bmp.WritePixels(new Int32Rect(px, py, 1, 1), new[] { argb }, 4, 0);
+        }
+        _coord.Text = "像素 (" + x + ", " + y + ")";
+    }
+
+    private void Undo()
+    {
+        if (_bmp == null || _undo.Count == 0) return;
+        var p = _undo.Pop();
+        _bmp.WritePixels(new Int32Rect(p.x, p.y, 1, 1), new[] { p.argb }, 4, 0);
+    }
+
+    private void Fill(Color c)
+    {
+        if (_bmp == null) return;
+        int w = _bmp.PixelWidth, h = _bmp.PixelHeight;
+        var pixels = new int[w * h];
+        _bmp.CopyPixels(pixels, w * 4, 0);
+        int seed = pixels[0];
+        int argb = (int)((uint)c.A << 24 | (uint)c.R << 16 | (uint)c.G << 8 | c.B);
+        if (seed == argb) return;
+        var stack = new Stack<int>(); stack.Push(0);
+        while (stack.Count > 0)
+        {
+            int idx = stack.Pop();
+            if (idx < 0 || idx >= pixels.Length || pixels[idx] != seed) continue;
+            _undo.Push((idx % w, idx / w, pixels[idx]));
+            pixels[idx] = argb;
+            if (idx % w > 0) stack.Push(idx - 1);
+            if (idx % w < w - 1) stack.Push(idx + 1);
+            if (idx >= w) stack.Push(idx - w);
+            if (idx < pixels.Length - w) stack.Push(idx + w);
+        }
+        _bmp.WritePixels(new Int32Rect(0, 0, w, h), pixels, w * 4, 0);
     }
     private static BitmapImage CreateDecoded(string path)
     {
@@ -334,7 +397,13 @@ public sealed class WindowSkinEditor : Window
     }
     private void Save()
     {
-        if (_bmp == null || string.IsNullOrEmpty(_path)) { new SaveFileDialog { Filter = "皮肤 PNG|*.png" }.ShowDialog(this); return; }
+        if (_bmp == null) return;
+        if (string.IsNullOrEmpty(_path))
+        {
+            var dlg = new SaveFileDialog { Filter = "皮肤 PNG|*.png", FileName = "my-skin.png" };
+            if (dlg.ShowDialog(this) != true) return;
+            _path = dlg.FileName;
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(_bmp));
         using (var fs = File.Create(_path)) enc.Save(fs);
