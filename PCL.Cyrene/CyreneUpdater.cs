@@ -21,7 +21,7 @@ public static class CyreneUpdater
     public const string Repo = "Elysia9527-1/PCLCyrene";
     public const string GiteeRepo = "ggoidzuuen/pcl-cryene";
     public const string ApiReleaseUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
-    public const string GiteeApiReleasesUrl = "https://gitee.com/api/v5/repos/" + GiteeRepo + "/releases?per_page=5";
+    public const string GiteeApiReleasesUrl = "https://gitee.com/api/v5/repos/" + GiteeRepo + "/releases?per_page=100";
     public static string ReleasesPageUrl => "https://github.com/" + Repo + "/releases";
     public static string RepoUrl => "https://github.com/" + Repo;
     public static string GiteeRepoUrl => "https://gitee.com/" + GiteeRepo;
