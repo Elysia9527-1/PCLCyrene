@@ -40,7 +40,29 @@ public static class ModBedrock
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
-            ConnectTimeout = TimeSpan.FromSeconds(20)
+            ConnectTimeout = TimeSpan.FromSeconds(20),
+            // 优先 IPv4：部分网络 IPv6 会静默丢包，导致版本列表连接等待 20 秒后超时
+            ConnectCallback = async (context, token) =>
+            {
+                var addrs = await System.Net.Dns.GetHostAddressesAsync(
+                    context.DnsEndPoint.Host, System.Net.Sockets.AddressFamily.InterNetwork, token).ConfigureAwait(false);
+                if (addrs.Length == 0)
+                    throw new HttpRequestException("无法解析主机 " + context.DnsEndPoint.Host + " 的 IPv4 地址。");
+                var socket = new System.Net.Sockets.Socket(
+                    System.Net.Sockets.AddressFamily.InterNetwork,
+                    System.Net.Sockets.SocketType.Stream,
+                    System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(new System.Net.IPEndPoint(addrs[0], context.DnsEndPoint.Port), token).ConfigureAwait(false);
+                    return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            }
         };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(30) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CyreneCraftLauncher/1.25");
@@ -274,6 +296,7 @@ public static class ModBedrock
     private static readonly string[] VersionDbUrls =
     {
         "https://cdn.jsdelivr.net/gh/ddf8196/mc-w10-versiondb-auto-update@master/versions.json.min",
+        "https://github.com/ddf8196/mc-w10-versiondb-auto-update/raw/refs/heads/master/versions.json.min",
         "https://raw.githubusercontent.com/ddf8196/mc-w10-versiondb-auto-update/refs/heads/master/versions.json.min"
     };
 
