@@ -1,4 +1,4 @@
-﻿using System.Windows.Controls;
+using System.Windows.Controls;
 using System.Windows.Input;
 using PCL.Core.App.Localization;
 
@@ -176,6 +176,11 @@ public partial class PageDownloadLeft : IRefreshable
                 ItemLegacyFabric.Checked = true;
                 break;
             }
+            case FormMain.PageSubType.DownloadBedrock:
+            {
+                ItemBedrock.Checked = true;
+                break;
+            }
             case FormMain.PageSubType.DownloadCompFavorites:
             {
                 if (ModMain.frmDownloadCompFavorites is not null)
@@ -221,6 +226,7 @@ public partial class PageDownloadLeft : IRefreshable
         ItemLiteLoader.Check += PageCheck;
         ItemFabric.Check += PageCheck;
         ItemLegacyFabric.Check += PageCheck;
+        ItemBedrock.Check += PageCheck;
         ItemLabyMod.Check += PageCheck;
 
         AnimatedControl = PanItem;
@@ -342,6 +348,12 @@ public partial class PageDownloadLeft : IRefreshable
                 if (ModMain.frmDownloadLegacyFabric is null)
                     ModMain.frmDownloadLegacyFabric = new PageDownloadLegacyFabric();
                 return ModMain.frmDownloadLegacyFabric;
+            }
+            case FormMain.PageSubType.DownloadBedrock:
+            {
+                if (ModMain.frmDownloadBedrock is null)
+                    ModMain.frmDownloadBedrock = new PageDownloadBedrock();
+                return ModMain.frmDownloadBedrock;
             }
 
             default:

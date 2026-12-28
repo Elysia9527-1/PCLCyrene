@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +13,7 @@ using PCL.Core.App.Configuration;
 using PCL.Core.App.Configuration.Storage;
 using FileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
 using PCL.Core.App.Localization;
+using PCL.Cyrene;
 using PCL.Core.UI;
 
 namespace PCL;
@@ -288,6 +289,57 @@ public partial class PageSelectRight
                 }
             }
 
+            // 基岩版（正式版 / 预览版）
+            var showBedrock = string.IsNullOrEmpty(searchText) ||
+                              searchText.Contains("基岩") || searchText.Contains("bedrock") ||
+                              searchText.Contains("正式") || searchText.Contains("preview") ||
+                              searchText.Contains("预览");
+            if (showBedrock)
+            {
+                hasVisibleFolders = true;
+                hasAnyResults = true;
+                var bedrockCard = new MyCard { Title = "基岩版", Margin = new Thickness(0d, 0d, 0d, 15d) };
+                var bedrockStack = new StackPanel
+                {
+                    Margin = new Thickness(20d, MyCard.SwapedHeight, 18d, 0d),
+                    VerticalAlignment = VerticalAlignment.Top, RenderTransform = new TranslateTransform(0d, 0d),
+                    Tag = true
+                };
+                var releaseRow = new MyListItem
+                {
+                    Title = "Minecraft 基岩版（Windows）", Info = "正在检测安装状态…", Height = 42d,
+                    Logo = "pack://application:,,,/images/Blocks/RedstoneBlock.png",
+                    Tags = new List<string> { "基岩版", "正式版" }, Type = MyListItem.CheckType.Clickable
+                };
+                var previewRow = new MyListItem
+                {
+                    Title = "Minecraft 基岩版预览版", Info = "正在检测安装状态…", Height = 42d,
+                    Logo = "pack://application:,,,/images/Blocks/CommandBlock.png",
+                    Tags = new List<string> { "基岩版", "预览版" }, Type = MyListItem.CheckType.Clickable
+                };
+                void TryLaunchBedrock(bool preview)
+                {
+                    if (!ModBedrock.Launch(preview, out var message))
+                    {
+                        var name = preview ? "预览版" : "正式版";
+                        var result = ModMain.MyMsgBox(
+                            $"没能启动基岩版{name}：{message}\n\n可以到微软商店获取 Minecraft for Windows，或到「下载 → 基岩版」下载安装包。",
+                            "Minecraft 基岩版", "打开微软商店", "取消");
+                        if (result == 1) ModBedrock.OpenStore();
+                    }
+                }
+                releaseRow.Click += (_, _) => TryLaunchBedrock(false);
+                previewRow.Click += (_, _) => TryLaunchBedrock(true);
+                bedrockStack.Children.Add(releaseRow);
+                bedrockStack.Children.Add(previewRow);
+                bedrockCard.Children.Add(bedrockStack);
+                bedrockCard.SwapControl = bedrockStack;
+                MyCard.StackInstall(ref bedrockStack, _ => { });
+                PanMain.Children.Add(bedrockCard);
+
+                _ = RefreshBedrockEditionAsync(releaseRow, previewRow);
+            }
+
             // 若只有一个卡片，则强制展开
             if (PanMain.Children.Count == 1 && ((MyCard)PanMain.Children[0]).IsSwapped)
                 ((MyCard)PanMain.Children[0]).IsSwapped = false;
@@ -371,6 +423,29 @@ public partial class PageSelectRight
                 Lang.Text("Select.Instance.Error.UiUpdate"),
                 ModBase.LogLevel.Feedback,
                 userSummary: Lang.Text("Select.Instance.Error.UiUpdate"));
+        }
+    }
+
+    private async Task RefreshBedrockEditionAsync(MyListItem releaseRow, MyListItem previewRow)
+    {
+        try
+        {
+            var release = await ModBedrock.QueryAsync(false);
+            var preview = await ModBedrock.QueryAsync(true);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                releaseRow.Info = release.Installed ? $"已安装 · {release.Version} · 点击启动" : "未安装 · 点击从微软商店获取";
+                previewRow.Info = preview.Installed ? $"已安装 · {preview.Version} · 点击启动" : "未安装 · 点击从微软商店获取";
+            }));
+        }
+        catch (Exception ex)
+        {
+            ModBase.Log(ex, "[Bedrock] 实例页检测基岩版版本失败", ModBase.LogLevel.Debug);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                releaseRow.Info = "点击启动（未能读取版本）";
+                previewRow.Info = "点击启动（未能读取版本）";
+            }));
         }
     }
 

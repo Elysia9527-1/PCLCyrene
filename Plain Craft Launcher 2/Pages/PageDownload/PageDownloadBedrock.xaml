@@ -1,0 +1,124 @@
+<local:MyPageRight
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d" x:Class="PCL.PageDownloadBedrock"
+    PanScroll="{Binding ElementName=PanBack}">
+    <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          x:Name="PanBack">
+        <StackPanel Orientation="Vertical" Margin="5">
+            <StackPanel x:Name="PanMain" Margin="20,20,20,5">
+                <local:MyCard Height="Auto" Margin="0,0,0,15">
+                    <StackPanel Margin="20,15,20,15">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Minecraft 基岩版（Windows）" />
+                        <TextBlock Margin="0,6,0,10" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="像 Java 版一样按版本选择下载。点击版本行即可解析微软更新直链并下载 APPX 安装包，下载后可选择立即安装。已安装版本的启动与检测已移到「实例选择 → 基岩版」。" />
+                        <Grid Margin="0,2,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="150" />
+                            </Grid.ColumnDefinitions>
+                            <local:MySearchBox x:Name="TxtVersionSearch" Grid.Column="0" Margin="0,0,10,0"
+                                               HintText="搜索版本，例如 1.21.120" />
+                            <ComboBox x:Name="ComboType" Grid.Column="1" Height="32" VerticalAlignment="Center"
+                                      SelectedIndex="0" SelectionChanged="ComboType_SelectionChanged">
+                                <ComboBoxItem Content="全部版本" />
+                                <ComboBoxItem Content="正式版" />
+                                <ComboBoxItem Content="预览版" />
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock x:Name="LabVersionCount" Margin="0,6,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="正在读取版本列表…" />
+                        <Border x:Name="BarClientTrack" Height="6" Margin="0,10,0,0" CornerRadius="3"
+                                Background="#22000000" ClipToBounds="True" SizeChanged="BarClientTrack_SizeChanged">
+                            <Border x:Name="BarClientFill" Height="6" Width="0" HorizontalAlignment="Left" CornerRadius="3"
+                                    Background="#E93C9A" />
+                        </Border>
+                        <WrapPanel Margin="0,8,0,0">
+                            <TextBlock x:Name="LabClientStatus" VerticalAlignment="Center" Margin="0,0,10,0" Opacity="0.75"
+                                       TextWrapping="Wrap" MaxWidth="900" Text="选择一个版本开始下载。" />
+                            <local:MyButton x:Name="BtnCancelClient" Height="28" Width="110" Text="取消下载"
+                                            Visibility="Collapsed" Click="BtnCancelClient_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </local:MyCard>
+
+                <StackPanel x:Name="PanVersions" Margin="0,0,0,0" />
+
+                <local:MyCard Height="Auto" Margin="0,0,0,15">
+                    <StackPanel Margin="20,15,20,15">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="客户端获取（微软商店 / winget）" />
+                        <TextBlock Margin="0,6,0,10" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="该商品在微软商店中名为 Minecraft Java &amp; Bedrock Edition，购买或已拥有后可直接安装基岩版并获得最新版本。也可以使用 winget 从 msstore 源拉取；商店页面会处理账号与授权。" />
+                        <WrapPanel>
+                            <local:MyButton x:Name="BtnStore" Height="30" Width="160" Margin="0,0,8,8"
+                                            Text="打开微软商店" ColorType="Highlight" Click="BtnStore_Click" />
+                            <local:MyButton x:Name="BtnStoreWeb" Height="30" Width="130" Margin="0,0,8,8"
+                                            Text="网页商店" Click="BtnStoreWeb_Click" />
+                            <local:MyButton x:Name="BtnDownloadPage" Height="30" Width="130" Margin="0,0,8,8"
+                                            Text="官方下载页" Click="BtnDownloadPage_Click" />
+                            <local:MyButton x:Name="BtnWinget" Height="30" Width="170" Margin="0,0,8,8"
+                                            Text="winget 一键安装" Click="BtnWinget_Click" />
+                        </WrapPanel>
+                        <TextBlock x:Name="LabWingetStatus" Margin="0,6,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="winget 会调用 msstore 源，过程中请留意商店授权提示。" />
+                    </StackPanel>
+                </local:MyCard>
+
+                <local:MyCard Height="Auto" Margin="0,0,0,15">
+                    <StackPanel Margin="20,15,20,15">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="基岩版服务端（Windows）" />
+                        <TextBlock Margin="0,6,0,10" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="从官方接口获取 Bedrock Dedicated Server（BDS）下载链接；下载后解压到 PCL\BedrockServer，已有的 server.properties 等配置会保留，不会覆盖世界存档。" />
+                        <Grid Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="150" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="38" />
+                                <RowDefinition Height="38" />
+                                <RowDefinition Height="38" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Text="正式版" />
+                            <TextBlock x:Name="LabServerReleaseInfo" Grid.Row="0" Grid.Column="1" VerticalAlignment="Center"
+                                       Text="正在读取官方链接…" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                            <local:MyButton x:Name="BtnDownloadRelease" Grid.Row="0" Grid.Column="2" Height="30" Width="140"
+                                            HorizontalAlignment="Right" Text="下载正式版" IsEnabled="False"
+                                            ColorType="Highlight" Click="BtnDownloadRelease_Click" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Text="预览版" />
+                            <TextBlock x:Name="LabServerPreviewInfo" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
+                                       Text="正在读取官方链接…" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                            <local:MyButton x:Name="BtnDownloadPreview" Grid.Row="1" Grid.Column="2" Height="30" Width="140"
+                                            HorizontalAlignment="Right" Text="下载预览版" IsEnabled="False"
+                                            Click="BtnDownloadPreview_Click" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Text="已安装" />
+                            <TextBlock x:Name="LabServerInstalled" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                       VerticalAlignment="Center" Text="未安装服务端" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <Border x:Name="BarTrack" Height="6" Margin="0,10,0,0" CornerRadius="3"
+                                Background="#22000000" ClipToBounds="True" SizeChanged="BarTrack_SizeChanged">
+                            <Border x:Name="BarFill" Height="6" Width="0" HorizontalAlignment="Left" CornerRadius="3"
+                                    Background="#E93C9A" />
+                        </Border>
+                        <TextBlock x:Name="LabDownloadStatus" Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                   Text="等待选择版本下载。" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <local:MyButton x:Name="BtnCancelDownload" Height="30" Width="110" Margin="0,0,8,8"
+                                            Text="取消下载" Visibility="Collapsed" Click="BtnCancelDownload_Click" />
+                            <local:MyButton x:Name="BtnOpenServer" Height="30" Width="150" Margin="0,0,8,8"
+                                            Text="打开服务端目录" Click="BtnOpenServer_Click" />
+                            <local:MyButton x:Name="BtnStartServer" Height="30" Width="140" Margin="0,0,8,8"
+                                            Text="启动服务端" ColorType="Highlight" Click="BtnStartServer_Click" />
+                            <local:MyButton x:Name="BtnRefreshServer" Height="30" Width="130" Margin="0,0,8,8"
+                                            Text="刷新链接" Click="BtnRefreshServer_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </local:MyCard>
+            </StackPanel>
+        </StackPanel>
+    </local:MyScrollViewer>
+</local:MyPageRight>
