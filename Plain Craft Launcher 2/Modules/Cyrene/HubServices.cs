@@ -48,6 +48,8 @@ public static partial class HubServices
         public List<string> FavoriteInstances { get; set; } = new();
         public List<string> RecentInstances { get; set; } = new();
         public List<ServerEntry> Servers { get; set; } = new();
+        public Dictionary<string, string> InstanceTags { get; set; } = new();
+        public Dictionary<string, string> InstanceNotes { get; set; } = new();
         public bool NightDownload { get; set; }
         public bool TrayEnabled { get; set; } = true;
         public bool HotKeyEnabled { get; set; }

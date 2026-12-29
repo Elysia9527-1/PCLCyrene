@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,6 +17,8 @@ namespace PCL.Cyrene;
 public class WindowCrash : Window
 {
     private readonly TextBox _text = new();
+    private readonly List<string> _suspects = new();
+    private string _suspectDir = "";
 
     private static string McRoot => Path.Combine(AppContext.BaseDirectory, ".minecraft");
 
@@ -44,9 +48,12 @@ public class WindowCrash : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         var again = new Button { Content = "重新分析", Width = 110, Height = 30, Margin = new Thickness(0, 0, 10, 0) };
         again.Click += (_, _) => Analyze();
+        var disable = new Button { Content = "禁用嫌疑模组", Width = 120, Height = 30, Margin = new Thickness(0, 0, 10, 0) };
+        disable.Click += (_, _) => DisableSuspects();
         var close = new Button { Content = "关闭", Width = 96, Height = 30 };
         close.Click += (_, _) => Close();
         buttons.Children.Add(again);
+        buttons.Children.Add(disable);
         buttons.Children.Add(close);
         DockPanel.SetDock(buttons, Dock.Bottom);
         panel.Children.Add(buttons);
@@ -97,6 +104,33 @@ public class WindowCrash : Window
             sb.AppendLine("看完了。人家说人话：");
             sb.AppendLine();
 
+            _suspects.Clear();
+            string? instDir = null;
+            var cur = new FileInfo(source).Directory;
+            while (cur != null)
+            {
+                if (string.Equals(cur.Parent?.Name, "versions", StringComparison.OrdinalIgnoreCase)) { instDir = cur.FullName; break; }
+                cur = cur.Parent;
+            }
+            instDir ??= Path.Combine(McRoot, "versions", Directory.Exists(Path.Combine(McRoot, "versions"))
+                ? Directory.GetDirectories(Path.Combine(McRoot, "versions")).OrderByDescending(Directory.GetLastWriteTime).Select(Path.GetFileName).FirstOrDefault() ?? ""
+                : "");
+            var modsRoot = Path.Combine(instDir, "mods");
+            _suspectDir = modsRoot;
+            if (Directory.Exists(modsRoot))
+            {
+                foreach (var jar in Directory.GetFiles(modsRoot, "*.jar"))
+                {
+                    string name = Path.GetFileNameWithoutExtension(jar);
+                    string id = ReadModId(jar);
+                    if (name.Length >= 4 && content.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        id.Length >= 4 && content.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0)
+                        _suspects.Add(jar);
+                }
+            }
+            if (_suspects.Count > 0)
+                sb.AppendLine("⚠ 日志里出现了这些模组的身影：" + string.Join("、", _suspects.Take(6).Select(Path.GetFileName)) + "\n  → 可点下方「禁用嫌疑模组」一键移到 mods-disabled，再启动验证。");
+
             var hints = 0;
             void Hint(string text)
             {
@@ -139,6 +173,52 @@ public class WindowCrash : Window
         {
             _text.Text = "分析失败：" + ex.Message;
         }
+    }
+
+    private static string ReadModId(string jar)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(jar);
+            var toml = zip.GetEntry("META-INF/mods.toml") ?? zip.GetEntry("META-INF/neoforge.mods.toml");
+            if (toml != null)
+            {
+                using var r = new StreamReader(toml.Open());
+                var m = Regex.Match(r.ReadToEnd(), @"modId\s*=\s*""([^""]+)""");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            var fab = zip.GetEntry("fabric.mod.json");
+            if (fab != null)
+            {
+                using var r = new StreamReader(fab.Open());
+                var m = Regex.Match(r.ReadToEnd(), @"""id""\s*:\s*""([^""]+)""");
+                if (m.Success) return m.Groups[1].Value;
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    private void DisableSuspects()
+    {
+        if (_suspects.Count == 0) { _text.Text += "\n\n没有可禁用的嫌疑模组。"; return; }
+        string dis = Path.Combine(Path.GetDirectoryName(_suspectDir)!, "mods-disabled");
+        Directory.CreateDirectory(dis);
+        int n = 0;
+        foreach (var jar in _suspects.ToList())
+        {
+            try
+            {
+                if (!File.Exists(jar)) continue;
+                string target = Path.Combine(dis, Path.GetFileName(jar));
+                if (File.Exists(target)) target = Path.Combine(dis, Path.GetFileNameWithoutExtension(jar) + "-" + DateTime.Now.ToString("HHmmss") + ".jar");
+                File.Move(jar, target);
+                n++;
+            }
+            catch { }
+        }
+        _text.Text += "\n\n已禁用 " + n + " 个嫌疑模组，重新启动试试；如果好了，再逐一启用找出真正的那个。";
+        _suspects.Clear();
     }
 
     private static string ReadText(string path)

@@ -15,6 +15,8 @@
                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="Minecraft 基岩版（Windows）" />
                         <TextBlock Margin="0,6,0,10" Opacity="0.7" TextWrapping="Wrap"
                                    Text="像 Java 版一样按版本选择下载。点击版本行即可解析微软更新直链并下载 APPX 安装包，下载后可选择立即安装。已安装版本的启动与检测已移到「实例选择 → 基岩版」。" />
+                        <TextBlock Margin="0,4,0,8" Opacity="0.65" TextWrapping="Wrap"
+                                   Text="也可以安装本地 .appx / .msixbundle 安装包；资源包支持 .mcpack / .mcaddon / .zip，会解压到当前基岩版数据目录的 resource_packs 或 behavior_packs。" />
                         <Grid Margin="0,2,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -39,8 +41,12 @@
                         <WrapPanel Margin="0,8,0,0">
                             <TextBlock x:Name="LabClientStatus" VerticalAlignment="Center" Margin="0,0,10,0" Opacity="0.75"
                                        TextWrapping="Wrap" MaxWidth="900" Text="选择一个版本开始下载。" />
-                            <local:MyButton x:Name="BtnCancelClient" Height="28" Width="110" Text="取消下载"
+                            <local:MyButton x:Name="BtnCancelClient" Height="28" Width="110" Margin="0,0,8,0" Text="取消下载"
                                             Visibility="Collapsed" Click="BtnCancelClient_Click" />
+                            <local:MyButton x:Name="BtnLocalClient" Height="28" Width="150" Text="安装本地安装包"
+                                            Click="BtnLocalClient_Click" />
+                            <local:MyButton x:Name="BtnImportPack" Height="28" Width="150" Margin="8,0,0,0" Text="导入本地资源包"
+                                            Click="BtnImportPack_Click" />
                         </WrapPanel>
                     </StackPanel>
                 </local:MyCard>

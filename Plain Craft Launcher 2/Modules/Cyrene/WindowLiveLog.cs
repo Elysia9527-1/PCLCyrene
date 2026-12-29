@@ -18,6 +18,8 @@ public sealed class WindowLiveLog : Window
     private readonly TextBox _filter = new() { Width = 170, Margin = new Thickness(0, 0, 8, 6) };
     private readonly TextBlock _path = new() { FontSize = 11, Foreground = Brushes.Gray, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly CheckBox _follow = new() { Content = "自动跟随", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) };
+    private readonly ComboBox _level = new() { Width = 96, Margin = new Thickness(0, 0, 8, 6), ItemsSource = new[] { "全部级别", "只看 ERROR", "只看 WARN", "只看 INFO" }, SelectedIndex = 0 };
+    private readonly CheckBox _pause = new() { Content = "暂停滚动", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string _file = "";
     private DateTime _stamp;
@@ -33,8 +35,9 @@ public sealed class WindowLiveLog : Window
         top.Children.Add(HubKit.H("实时日志中心"));
         top.Children.Add(HubKit.Note("自动跟随最新的启动日志或实例 latest.log；ERROR / Exception 标红，WARN 标橙。"));
         top.Children.Add(HubKit.Row(
-            new TextBlock { Text = "过滤 ", VerticalAlignment = VerticalAlignment.Center }, _filter, _follow,
+            new TextBlock { Text = "过滤 ", VerticalAlignment = VerticalAlignment.Center }, _filter, _level, _follow, _pause,
             HubKit.Btn("选择日志文件", PickFile, true),
+            HubKit.Btn("导出当前日志", ExportCurrent),
             HubKit.Btn("刷新", () => { _stamp = DateTime.MinValue; Reload(); }),
             HubKit.Btn("导出诊断包", () => { try { string f = HubServices.ExportDiagnostics(); MessageBox.Show(this, "诊断包已生成：\n" + f, "导出完成"); } catch { } }),
             HubKit.Btn("打开日志目录", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", Path.GetDirectoryName(_file)) { UseShellExecute = true }); } catch { } })
@@ -50,7 +53,8 @@ public sealed class WindowLiveLog : Window
         ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
         _filter.TextChanged += (_, _) => { _stamp = DateTime.MinValue; Reload(); };
-        _timer.Tick += (_, _) => { if (_follow.IsChecked == true) Reload(); };
+        _level.SelectionChanged += (_, _) => { _stamp = DateTime.MinValue; Reload(); };
+        _timer.Tick += (_, _) => { if (_follow.IsChecked == true && _pause.IsChecked != true) Reload(); };
         root.Children.Add(_list);
         Content = root;
         Loaded += (_, _) => { _file = FindLatestLog(); _timer.Start(); Reload(); };
@@ -84,6 +88,20 @@ public sealed class WindowLiveLog : Window
         _file = dlg.FileName; _stamp = DateTime.MinValue; Reload();
     }
 
+    private void ExportCurrent()
+    {
+        if (string.IsNullOrEmpty(_file) || !File.Exists(_file)) return;
+        var dlg = new SaveFileDialog { Filter = "文本文件|*.txt", FileName = "CCL-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt" };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            var lines = _list.Items.OfType<TextBlock>().Select(tb => tb.Text);
+            File.WriteAllLines(dlg.FileName, lines, Encoding.UTF8);
+            MessageBox.Show(this, "已导出当前筛选结果到：\n" + dlg.FileName, "导出完成");
+        }
+        catch (Exception ex) { MessageBox.Show(this, "导出失败：" + ex.Message, "导出失败"); }
+    }
+
     private void Reload()
     {
         if (string.IsNullOrEmpty(_file) || !File.Exists(_file)) { _path.Text = "没有找到日志文件"; return; }
@@ -101,8 +119,23 @@ public sealed class WindowLiveLog : Window
             }
             int start = Math.Max(0, lines.Count - 300);
             string q = _filter.Text.Trim();
+            string level = _level.SelectedItem as string ?? "全部级别";
+            bool MatchLevel(string l)
+            {
+                bool isErr = l.Contains("ERROR", StringComparison.OrdinalIgnoreCase) || l.Contains("Exception") || l.Contains("FATAL");
+                bool isWarn = !isErr && l.Contains("WARN", StringComparison.OrdinalIgnoreCase);
+                bool isInfo = !isErr && !isWarn && l.Contains("INFO", StringComparison.OrdinalIgnoreCase);
+                return level switch
+                {
+                    "只看 ERROR" => isErr,
+                    "只看 WARN" => isWarn,
+                    "只看 INFO" => isInfo,
+                    _ => true
+                };
+            }
             var show = lines.Skip(start)
                 .Where(l => q.Length == 0 || l.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                .Where(MatchLevel)
                 .TakeLast(280).ToList();
             _list.Items.Clear();
             foreach (var line in show)

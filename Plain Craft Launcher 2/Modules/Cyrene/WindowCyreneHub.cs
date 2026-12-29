@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 using PCL.Core.App;
 using PCL.Core.Minecraft.Profile;
@@ -184,6 +185,17 @@ public sealed class WindowCyreneHub : Window
             "desktop" => BuildDesktop(),
             _ => BuildOverview()
         };
+        if (!HubServices.State.ReduceMotion && _host.Content is UIElement page)
+        {
+            try
+            {
+                page.RenderTransform = new TranslateTransform(0, 8);
+                page.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+                ((TranslateTransform)page.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+                    new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+            }
+            catch { }
+        }
         Say(key switch
         {
             "instances" => "实例页 · 当前选中的实例会同步回主界面",
@@ -385,25 +397,92 @@ public sealed class WindowCyreneHub : Window
         root.Children.Add(Note("切换当前实例、快照回滚、导入导出、自检和模组排查都在这一页。"));
 
         var insts = HubServices.Instances();
-        var picker = new ComboBox { Width = 280, Margin = new Thickness(0, 0, 10, 8), ItemsSource = insts.Select(i => i.Name).ToList() };
-        string? currentName = HubServices.Selected?.Name;
-        picker.SelectedItem = currentName ?? (insts.Count > 0 ? insts[0].Name : null);
+        var searchBox = new TextBox { Width = 200, Margin = new Thickness(0, 0, 10, 8), ToolTip = "按名称、标签或路径搜索实例" };
+        var filterBox = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 10, 8), ItemsSource = new[] { "全部", "收藏", "有标签" } };
+        filterBox.SelectedIndex = 0;
+        var picker = new ComboBox { Width = 280, Margin = new Thickness(0, 0, 10, 8) };
         var info = new TextBlock { FontSize = 12.5, Foreground = Brushes.DimGray, Margin = new Thickness(0, 4, 0, 0) };
+        var listPanel = new StackPanel();
+
+        List<PCL.McInstance> FilteredInstances()
+        {
+            string q = searchBox.Text.Trim();
+            string filter = filterBox.SelectedItem as string ?? "全部";
+            return insts.Where(i =>
+            {
+                if (filter == "收藏" && !HubServices.State.FavoriteInstances.Contains(i.Name)) return false;
+                if (filter == "有标签" && string.IsNullOrWhiteSpace(HubServices.InstanceTag(i.Name))) return false;
+                if (q.Length == 0) return true;
+                return i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                       HubServices.InstanceTag(i.Name).Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                       i.PathIndie.Contains(q, StringComparison.OrdinalIgnoreCase);
+            }).OrderByDescending(i => HubServices.State.RecentInstances.IndexOf(i.Name)).ToList();
+        }
+
+        void RefreshPicker()
+        {
+            var kept = picker.SelectedItem as string;
+            var filtered = FilteredInstances();
+            picker.ItemsSource = filtered.Select(i => i.Name).ToList();
+            string? currentName = HubServices.Selected?.Name;
+            if (kept != null && filtered.Any(i => i.Name == kept)) picker.SelectedItem = kept;
+            else if (currentName != null && filtered.Any(i => i.Name == currentName)) picker.SelectedItem = currentName;
+            else if (filtered.Count > 0) picker.SelectedItem = filtered[0].Name;
+            RefreshList();
+            RefreshInfo();
+        }
 
         PCL.McInstance? Pick()
         {
             string? name = picker.SelectedItem as string;
             return insts.FirstOrDefault(i => i.Name == name) ?? HubServices.Selected;
         }
+        void RefreshList()
+        {
+            listPanel.Children.Clear();
+            var filtered = FilteredInstances();
+            if (filtered.Count == 0)
+            {
+                listPanel.Children.Add(Note("没有匹配的实例。换个关键词，或把筛选切回「全部」。"));
+                return;
+            }
+            foreach (var inst in filtered.Take(40))
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+                bool fav = HubServices.State.FavoriteInstances.Contains(inst.Name);
+                string tag = HubServices.InstanceTag(inst.Name);
+                var btns = new StackPanel { Orientation = Orientation.Horizontal };
+                var captured = inst;
+                btns.Children.Add(Btn("选中", () => { picker.SelectedItem = captured.Name; }, false));
+                btns.Children.Add(Btn("标签", () =>
+                {
+                    string t = Ask("实例标签", HubServices.InstanceTag(captured.Name), "例如：生存 / 模组 / 测试 / 联机");
+                    HubServices.SetInstanceTag(captured.Name, t);
+                    RefreshPicker();
+                }, false));
+                DockPanel.SetDock(btns, Dock.Right);
+                row.Children.Add(btns);
+                row.Children.Add(new TextBlock
+                {
+                    Text = (fav ? "★ " : "☆ ") + inst.Name + (tag.Length > 0 ? "  [" + tag + "]" : ""),
+                    Width = 280, VerticalAlignment = VerticalAlignment.Center
+                });
+                row.Children.Add(new TextBlock { Text = inst.PathIndie, Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+                listPanel.Children.Add(row);
+            }
+        }
         void RefreshInfo()
         {
             var inst = Pick();
             if (inst == null) { info.Text = "没有找到实例。先在启动器里下载或导入一个版本。"; return; }
             bool fav = HubServices.State.FavoriteInstances.Contains(inst.Name);
-            info.Text = ("路径：" + inst.PathIndie + "    " + (fav ? "★ 已收藏" : "未收藏")).Replace("\n", " ");
+            string tag = HubServices.InstanceTag(inst.Name);
+            info.Text = ("路径：" + inst.PathIndie + "    " + (fav ? "★ 已收藏" : "未收藏") + (tag.Length > 0 ? "    #" + tag : "")).Replace("\n", " ");
         }
+        searchBox.TextChanged += (_, _) => RefreshPicker();
+        filterBox.SelectionChanged += (_, _) => RefreshPicker();
         picker.SelectionChanged += (_, _) => RefreshInfo();
-        RefreshInfo();
+        RefreshPicker();
 
         root.Children.Add(Card(new StackPanel
         {
@@ -451,19 +530,38 @@ public sealed class WindowCyreneHub : Window
             }
         }));
 
-        if (insts.Count > 0)
+        root.Children.Add(Card(new StackPanel
         {
-            var list = new StackPanel();
-            foreach (var inst in insts.OrderByDescending(i => HubServices.State.RecentInstances.IndexOf(i.Name)).Take(30))
+            Children =
             {
-                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-                bool fav = HubServices.State.FavoriteInstances.Contains(inst.Name);
-                row.Children.Add(new TextBlock { Text = (fav ? "★ " : "☆ ") + inst.Name, Width = 300, VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(new TextBlock { Text = inst.PathIndie, Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
-                list.Children.Add(row);
+                H("实例搜索、标签与收藏", 15),
+                Row(searchBox, filterBox, new TextBlock { Text = "名称 / 标签 / 路径", VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray, FontSize = 11 }),
+                listPanel,
+                Row(Btn("刷新实例列表", () => { HubServices.Instances(); ShowPage("instances"); }, true))
             }
-            root.Children.Add(Card(new StackPanel { Children = { H("实例一览（前 30 个）", 15), list } }));
+        }));
+        var bedrockPanel = new StackPanel();
+        foreach (var preview in new[] { false, true })
+        {
+            var info2 = preview ? ModBedrock.IsInstalledQuick(true) : ModBedrock.IsInstalledQuick(false);
+            string label = preview ? "基岩版预览版" : "基岩版正式版";
+            bedrockPanel.Children.Add(Row(
+                new TextBlock { Text = label + (info2 ? "  ·  已安装" : "  ·  未检测到"), VerticalAlignment = VerticalAlignment.Center, Width = 230 },
+                Btn("启动", () =>
+                {
+                    bool ok = ModBedrock.Launch(preview, out string msg);
+                    Say(ok ? "已启动" + label : msg);
+                }, true),
+                Btn("世界", () => { var worlds = HubServices.BedrockWorlds(preview); MessageBox.Show(this, worlds.Count == 0 ? "没有找到基岩版世界。" : string.Join("\n", worlds.Select(w => w.Name + "  ·  " + (w.Size / 1048576d).ToString("F1") + " MB" + (w.Healthy ? "" : "  ⚠ 可能损坏"))), label + " 世界"); }),
+                Btn("数据目录", () =>
+                {
+                    string dir = HubServices.BedrockDataDir(preview);
+                    if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+                    else Say("目录尚未创建，先启动一次基岩版。");
+                })
+            ));
         }
+        root.Children.Add(Card(new StackPanel { Children = { H("Minecraft 基岩版", 15), Note("正式版与预览版可分别启动；世界列表直接读取本地数据目录。"), bedrockPanel } }));
         return root;
     }
 
@@ -534,10 +632,12 @@ public sealed class WindowCyreneHub : Window
         var srcText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(90, 75, 95)) };
         Action refreshSrc = () =>
         {
-            var scores = HubServices.DownloadSourceScores();
-            srcText.Text = scores.Count == 0
-                ? "还没有实测数据，下载几个文件后会按吞吐显示权重；低于 0.4 MB/s 的源会被标成慢源。"
-                : string.Join("\n", scores.Select((p, i) => $"{i + 1}. {p.Key}    {p.Value:F2} MB/s" + (p.Value < 0.4 ? "    ⚠ 慢源" : "")));
+            var stats = HubServices.DownloadSourceStats();
+            srcText.Text = stats.Count == 0
+                ? "还没有实测数据，下载几个文件后会显示吞吐、延迟、成功率与综合权重。"
+                : string.Join("\n", stats.Select((s, i) =>
+                    $"{i + 1}. {s.Host}    吞吐 {s.SpeedMBps:F2} MB/s · 延迟 {s.LatencyMs:F0} ms · 成功 {s.SuccessRate * 100:F0}% ({s.Attempts} 次) · 权重 {s.Weight:F2}" +
+                    (s.SpeedMBps < 0.4 || s.SuccessRate < 0.5 ? "    ⚠ 慢源/不稳" : "")));
         };
         refreshSrc();
         root.Children.Add(Card(new StackPanel
@@ -546,6 +646,7 @@ public sealed class WindowCyreneHub : Window
             {
                 H("下载源权重与慢源提示", 15), srcText,
                 Row(Btn("刷新实测速度", refreshSrc, true),
+                    Btn("重置源统计", () => { HubServices.ResetSourceStats(); refreshSrc(); Say("下载源统计已重置"); }),
                     Btn("打开日志中心", () => Open(new WindowLiveLog())))
             }
         }));
@@ -675,7 +776,30 @@ public sealed class WindowCyreneHub : Window
                         if (MessageBox.Show(this, "删除账号 " + current.UserName + "？", "确认", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                         ProfileService.Remove(current); ProfileService.Save(); ShowPage("account");
                     }),
-                    Btn("打开账号设置", () => { Close(); if (ModMain.frmMain != null) ModMain.frmMain.PageChange(new FormMain.PageStackData { page = FormMain.PageType.Setup }); })
+                    Btn("打开账号设置", () => { Close(); if (ModMain.frmMain != null) ModMain.frmMain.PageChange(new FormMain.PageStackData { page = FormMain.PageType.Setup }); }),
+                    Btn("导出账号清单（不含令牌）", () =>
+                    {
+                        var dlg = new SaveFileDialog { Filter = "账号清单|*.txt", FileName = "ccl-accounts.txt" };
+                        if (dlg.ShowDialog(this) != true) return;
+                        File.WriteAllLines(dlg.FileName, profiles.Select(p => p.UserName + "|" + p.ProfileType));
+                        Say("已导出账号清单（不含任何令牌/密码）：" + dlg.FileName);
+                    }),
+                    Btn("导入离线账号", () =>
+                    {
+                        var dlg = new OpenFileDialog { Filter = "账号清单|*.txt" };
+                        if (dlg.ShowDialog(this) != true) return;
+                        int n = 0;
+                        foreach (var line in File.ReadAllLines(dlg.FileName))
+                        {
+                            var parts = line.Split('|');
+                            if (parts.Length == 0 || string.IsNullOrWhiteSpace(parts[0])) continue;
+                            if (parts.Length > 1 && !parts[1].Equals("Offline", StringComparison.OrdinalIgnoreCase)) continue;
+                            HubServices.ApplyOfflineProfile(parts[0].Trim());
+                            n++;
+                        }
+                        Say("已导入 " + n + " 个离线账号");
+                        ShowPage("account");
+                    })
                 )
             }
         }));
@@ -709,9 +833,25 @@ public sealed class WindowCyreneHub : Window
 
         var list = new StackPanel();
         var servers = HubServices.State.Servers;
-        if (servers.Count == 0)
-            list.Children.Add(Note("还没有收藏服务器。点下面的「添加服务器」开始。"));
-        foreach (var s in servers)
+        var sortBox = new ComboBox { Width = 130, Margin = new Thickness(0, 0, 10, 0), ItemsSource = new[] { "收藏优先", "延迟最低", "名称" } };
+        sortBox.SelectedIndex = 0;
+        void RenderServers()
+        {
+            list.Children.Clear();
+            if (servers.Count == 0)
+            {
+                list.Children.Add(Note("还没有收藏服务器。点下面的「添加服务器」开始。"));
+                return;
+            }
+            IEnumerable<HubServices.ServerEntry> ordered = sortBox.SelectedIndex switch
+            {
+                1 => servers.OrderBy(s => s.LastPing < 0 ? int.MaxValue : s.LastPing),
+                2 => servers.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+                _ => servers.OrderByDescending(s => s.Favorite).ThenBy(s => s.Name)
+            };
+            foreach (var s in ordered) AddRow(s);
+        }
+        void AddRow(HubServices.ServerEntry s)
         {
             var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal };
@@ -725,11 +865,24 @@ public sealed class WindowCyreneHub : Window
             row.Children.Add(new TextBlock { Text = (entry.Favorite ? "★ " : "☆ ") + entry.Name + "    " + entry.Host + ":" + entry.Port + (entry.LastPing >= 0 ? "    " + entry.LastPing + " ms" : ""), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 });
             list.Children.Add(row);
         }
+        RenderServers();
+        sortBox.SelectionChanged += (_, _) => RenderServers();
         root.Children.Add(Card(new StackPanel
         {
             Children =
             {
                 H("我的服务器", 15),
+                Row(new TextBlock { Text = "排序  ", VerticalAlignment = VerticalAlignment.Center }, sortBox,
+                    Btn("全部测延迟", async () =>
+                    {
+                        foreach (var s in servers.ToList())
+                        {
+                            s.LastPing = await HubServices.PingAsync(s.Host, s.Port);
+                        }
+                        HubServices.SaveState();
+                        RenderServers();
+                        Say("全部服务器延迟已刷新");
+                    }, true)),
                 list,
                 Row(
                     Btn("添加服务器", () =>
@@ -739,7 +892,8 @@ public sealed class WindowCyreneHub : Window
                         string host = addr; int port = 25565;
                         int idx = addr.LastIndexOf(':');
                         if (idx > 0) { host = addr.Substring(0, idx); int.TryParse(addr.Substring(idx + 1), out port); }
-                        servers.Add(new HubServices.ServerEntry { Name = host, Host = host, Port = port });
+                        string name = Ask("显示名称", host, "可留空，默认使用主机名。");
+                        servers.Add(new HubServices.ServerEntry { Name = string.IsNullOrWhiteSpace(name) ? host : name, Host = host, Port = port });
                         HubServices.SaveState(); ShowPage("servers");
                     }, true),
                     Btn("樱花穿透配置", () => Open(new WindowFrp())),
@@ -766,6 +920,33 @@ public sealed class WindowCyreneHub : Window
             Btn("存档备份与恢复", () => Open(new WindowSaveBackup())),
             Btn("截图查看器", () => Open(new WindowScreenshots()))
         )));
+        var inst = HubServices.Selected;
+        var worlds = inst == null ? new List<HubServices.WorldEntry>() : HubServices.Worlds(inst);
+        var worldBox = new StackPanel();
+        if (worlds.Count == 0) worldBox.Children.Add(Note("当前实例还没有存档。进入游戏创建世界后，这里会自动列出并检测 level.dat。"));
+        foreach (var w in worlds)
+        {
+            var world = w;
+            worldBox.Children.Add(Row(
+                new TextBlock { Text = (world.Healthy ? "✅ " : "⚠ ") + world.Name, Width = 220, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = (world.Size / 1048576d).ToString("F1") + " MB · " + world.Modified.ToString("yyyy-MM-dd HH:mm"), Width = 190, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center },
+                Btn("备份", () => { string f = HubServices.BackupWorld(world.Path); Say("存档已备份：" + f); }, false),
+                Btn("导出", () =>
+                {
+                    var dlg = new SaveFileDialog { Filter = "世界压缩包|*.zip", FileName = HubServices.SafeName(world.Name) + ".zip" };
+                    if (dlg.ShowDialog(this) == true) { HubServices.ExportWorld(world.Path, dlg.FileName); Say("已导出：" + dlg.FileName); }
+                }, false)
+            ));
+        }
+        root.Children.Add(Card(new StackPanel
+        {
+            Children =
+            {
+                H("世界列表与损坏检测" + (inst == null ? "" : " · " + inst.Name), 15),
+                Note("每个世界都会检查 level.dat 是否存在且为 gzip；损坏的世界会标 ⚠，仍可直接备份或导出。"),
+                worldBox
+            }
+        }));
         root.Children.Add(Card(new StackPanel
         {
             Children =
@@ -850,7 +1031,32 @@ public sealed class WindowCyreneHub : Window
                     Btn("全局热键 Ctrl+Alt+L：" + (st.HotKeyEnabled ? "开" : "关"), () => { st.HotKeyEnabled = !st.HotKeyEnabled; bool ok = ModMain.frmMain?.SetCyreneHotkey(st.HotKeyEnabled) ?? false; HubServices.SaveState(); Say(ok ? "全局热键已更新" : "全局热键注册失败，可能被其他程序占用"); ShowPage("desktop"); }),
                     Btn("开机自启：" + (st.StartWithWindows ? "开" : "关"), () => { st.StartWithWindows = !st.StartWithWindows; HubServices.ApplyStartup(st.StartWithWindows); HubServices.SaveState(); ShowPage("desktop"); })
                 ),
-                Row(Btn("减少动效：" + (st.ReduceMotion ? "开" : "关"), () => { st.ReduceMotion = !st.ReduceMotion; HubServices.SaveState(); ShowPage("desktop"); }), Btn("启动坞呼吸色：" + (st.DockBreath ? "开" : "关"), () => { st.DockBreath = !st.DockBreath; HubServices.SaveState(); ShowPage("desktop"); }))
+                Row(Btn("减少动效：" + (st.ReduceMotion ? "开" : "关"), () => { st.ReduceMotion = !st.ReduceMotion; HubServices.SaveState(); ShowPage("desktop"); }), Btn("启动坞呼吸色：" + (st.DockBreath ? "开" : "关"), () => { st.DockBreath = !st.DockBreath; HubServices.SaveState(); ShowPage("desktop"); })),
+                Row(Btn("从壁纸取主色", () =>
+                {
+                    string bg = Path.Combine(AppContext.BaseDirectory, "PCL", "Images", "cyrene-bg.jpg");
+                    if (!File.Exists(bg)) { Say("没有找到壁纸文件：" + bg); return; }
+                    int hue = HubServices.WallpaperHue(bg);
+                    if (hue < 0) { Say("壁纸中没有可用的彩色区域"); return; }
+                    var lab = PCL.Core.UI.Theme.ThemeLab.Current;
+                    lab.Enabled = true;
+                    lab.FollowTime = false;
+                    lab.Hue = hue;
+                    PCL.Core.UI.Theme.ThemeLab.Save();
+                    try { PCL.Core.UI.Theme.ThemeService.ApplyColorResources(); } catch { }
+                    try { ThemeManager.ThemeRefresh(); } catch { }
+                    Say("已从壁纸取色，主色相 " + hue + "°");
+                }, true),
+                Btn("跟随时段取色：" + (PCL.Core.UI.Theme.ThemeLab.Current.FollowTime ? "开" : "关"), () =>
+                {
+                    var lab = PCL.Core.UI.Theme.ThemeLab.Current;
+                    lab.Enabled = true;
+                    lab.FollowTime = !lab.FollowTime;
+                    PCL.Core.UI.Theme.ThemeLab.Save();
+                    try { PCL.Core.UI.Theme.ThemeService.ApplyColorResources(); } catch { }
+                    try { ThemeManager.ThemeRefresh(); } catch { }
+                    ShowPage("desktop");
+                }))
             }
         }));
 

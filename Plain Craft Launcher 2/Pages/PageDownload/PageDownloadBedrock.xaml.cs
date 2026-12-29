@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.IO.Compression;
+using Microsoft.Win32;
 using PCL.Cyrene;
 
 namespace PCL;
@@ -268,6 +270,68 @@ public partial class PageDownloadBedrock : MyPageRight
             _clientVersion = null;
             SetClientDownloading(false);
         }
+    }
+
+    private async void BtnLocalClient_Click(object sender, MouseButtonEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "Minecraft 安装包|*.appx;*.appxbundle;*.msix;*.msixbundle" };
+        if (dlg.ShowDialog() != true) return;
+        BtnLocalClient.IsEnabled = false;
+        LabClientStatus.Text = "正在安装 " + Path.GetFileName(dlg.FileName) + " …";
+        try
+        {
+            var result = await ModBedrock.InstallPackageAsync(dlg.FileName, line => Dispatcher.Invoke(() => LabClientStatus.Text = line));
+            LabClientStatus.Text = result.Success ? "安装完成。" : "安装失败：" + result.Output;
+            MessageBox.Show(result.Success ? "已经装上了。下次打开实例选择就能看到新的基岩版。" : "安装失败，输出：\n" + result.Output, "基岩版本地安装");
+        }
+        catch (Exception ex) { LabClientStatus.Text = "安装失败：" + ex.Message; }
+        finally { BtnLocalClient.IsEnabled = true; }
+    }
+
+    private void BtnImportPack_Click(object sender, MouseButtonEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "基岩版资源包|*.mcpack;*.mcaddon;*.zip", Multiselect = true };
+        if (dlg.ShowDialog() != true) return;
+        bool preview = !ModBedrock.IsInstalledQuick(false) && ModBedrock.IsInstalledQuick(true);
+        string family = preview ? ModBedrock.PreviewFamily : ModBedrock.ReleaseFamily;
+        string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Packages", family, "LocalState", "games", "com.mojang");
+        Directory.CreateDirectory(Path.Combine(data, "resource_packs"));
+        Directory.CreateDirectory(Path.Combine(data, "behavior_packs"));
+        int n = 0;
+        foreach (var file in dlg.FileNames)
+        {
+            try
+            {
+                using var zip = ZipFile.OpenRead(file);
+                bool hasManifest = zip.Entries.Any(z => z.FullName.Replace('\\', '/').EndsWith("manifest.json", StringComparison.OrdinalIgnoreCase));
+                string target = hasManifest && contentHasBehavior(zip) ? "behavior_packs" : "resource_packs";
+                string name = Path.GetFileNameWithoutExtension(file).Replace(' ', '_');
+                string dir = Path.Combine(data, target, name);
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                zip.ExtractToDirectory(dir, true);
+                n++;
+            }
+            catch { }
+        }
+        LabClientStatus.Text = "已导入 " + n + " 个资源包到 " + data;
+        MessageBox.Show(Window.GetWindow(this), "已导入 " + n + " 个包。\n数据目录：" + data, "导入完成");
+    }
+
+    private static bool contentHasBehavior(ZipArchive zip)
+    {
+        try
+        {
+            foreach (var entry in zip.Entries.Where(z => z.FullName.Replace('\\', '/').EndsWith("manifest.json", StringComparison.OrdinalIgnoreCase)))
+            {
+                using var r = new StreamReader(entry.Open());
+                string text = r.ReadToEnd();
+                if (text.IndexOf("data", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    text.IndexOf("behavior", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+        }
+        catch { }
+        return false;
     }
 
     private void BtnCancelClient_Click(object sender, MouseButtonEventArgs e)

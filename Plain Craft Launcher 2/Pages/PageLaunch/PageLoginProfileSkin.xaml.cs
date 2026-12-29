@@ -46,6 +46,13 @@ public partial class PageLoginProfileSkin
         Skin3D.NextPose();
     }
 
+    // 3D 展示台：外套层开关
+    private void BtnSkinOuter3D_Click(object sender, MouseButtonEventArgs e)
+    {
+        Skin3D.ShowOuter = !Skin3D.ShowOuter;
+        BtnSkinOuter3D.Text = Skin3D.ShowOuter ? "外层 · 开" : "外层 · 关";
+    }
+
     // 3D 展示台：披风开关
     private void BtnSkinCape3D_Click(object sender, MouseButtonEventArgs e)
     {

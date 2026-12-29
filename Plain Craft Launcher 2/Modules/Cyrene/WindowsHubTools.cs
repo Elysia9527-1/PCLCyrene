@@ -113,21 +113,30 @@ public sealed class WindowModManager : Window
     private readonly McInstance _inst;
     private readonly StackPanel _list = new();
     private readonly TextBox _search = new() { Width = 190, Margin = new Thickness(0, 0, 8, 7) };
+    private readonly ComboBox _filter = new() { Width = 110, Margin = new Thickness(0, 0, 8, 7), ItemsSource = new[] { "全部", "已启用", "已禁用", "重复模组", "缺前置" } };
+    private readonly ComboBox _sort = new() { Width = 110, Margin = new Thickness(0, 0, 8, 7), ItemsSource = new[] { "按名称", "按状态", "按大小" } };
     private readonly TextBlock _count = new() { FontSize = 12, Foreground = Brushes.Gray };
     public WindowModManager(McInstance inst)
     {
         _inst = inst;
-        Title = "模组管理器 · " + inst.Name; Width = 820; Height = 620;
+        Title = "模组管理器 · " + inst.Name; Width = 860; Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = new SolidColorBrush(Color.FromRgb(252, 245, 251));
         FontFamily = new FontFamily("Microsoft YaHei UI");
+        _filter.SelectedIndex = 0; _sort.SelectedIndex = 0;
+        _filter.SelectionChanged += (_, _) => Reload();
+        _sort.SelectionChanged += (_, _) => Reload();
         var root = new StackPanel();
         root.Children.Add(HubKit.H("模组批量管理"));
-        root.Children.Add(HubKit.Note("勾选即启用，取消勾选即移动到 mods-disabled；不会删除文件。"));
+        root.Children.Add(HubKit.Note("勾选即启用，取消勾选即移动到 mods-disabled；支持搜索、状态筛选、重复模组与缺失前置提示。"));
         _search.TextChanged += (_, _) => Reload();
         root.Children.Add(HubKit.Row(
             new TextBlock { Text = "搜索 ", VerticalAlignment = VerticalAlignment.Center }, _search,
+            new TextBlock { Text = "筛选 ", VerticalAlignment = VerticalAlignment.Center }, _filter,
+            new TextBlock { Text = "排序 ", VerticalAlignment = VerticalAlignment.Center }, _sort));
+        root.Children.Add(HubKit.Row(
             HubKit.Btn("全部启用", () => { foreach (var m in HubServices.ListMods(_inst, true).Where(x => !x.Enabled)) HubServices.ToggleMod(_inst, m.FileName); Reload(); }, true),
             HubKit.Btn("全部禁用", () => { foreach (var m in HubServices.ListMods(_inst, true).Where(x => x.Enabled)) HubServices.ToggleMod(_inst, m.FileName); Reload(); }),
+            HubKit.Btn("一键禁用重复", () => { int n = HubServices.DisableDuplicateMods(_inst); MessageBox.Show(this, n == 0 ? "没有发现重复模组。" : "已禁用 " + n + " 个重复项，保留最新版本。", "重复模组"); Reload(); }),
             HubKit.Btn("备份模组", () => { string f = HubServices.BackupMods(_inst); MessageBox.Show(this, "已备份到 " + f, "备份完成"); }),
             HubKit.Btn("依赖检查", () => { var issues = HubServices.DependencyIssues(_inst); MessageBox.Show(this, issues.Count == 0 ? "没有发现缺失前置或重复模组。" : string.Join("\n", issues), "依赖检查"); }),
             HubKit.Btn("打开 mods 文件夹", () => OpenDir(HubServices.ModsDir(_inst))),
@@ -143,10 +152,34 @@ public sealed class WindowModManager : Window
     {
         _list.Children.Clear();
         string q = _search.Text.Trim();
-        var mods = HubServices.ListMods(_inst, true)
-            .Where(m => q.Length == 0 || (m.Name + " " + m.FileName + " " + m.ModId).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
-            .OrderByDescending(m => m.Enabled).ThenBy(m => m.Name).ToList();
-        _count.Text = $"共 {mods.Count(m => m.Enabled)} 启用 / {mods.Count(m => !m.Enabled)} 禁用";
+        var all = HubServices.ListMods(_inst, true);
+        var issues = HubServices.DependencyIssues(_inst);
+        var dupIds = all.Where(m => m.ModId.Length > 0).GroupBy(m => m.ModId, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var enabledIds = new HashSet<string>(all.Where(m => m.Enabled).Select(m => m.ModId), StringComparer.OrdinalIgnoreCase);
+        foreach (var m in all.Where(m => m.Enabled))
+            foreach (var dep in m.Depends)
+                if (!enabledIds.Contains(dep)) missing.Add(m.FileName);
+        var filter = _filter.SelectedItem as string ?? "全部";
+        var mods = all.Where(m =>
+        {
+            if (q.Length > 0 && (m.Name + " " + m.FileName + " " + m.ModId).IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            return filter switch
+            {
+                "已启用" => m.Enabled,
+                "已禁用" => !m.Enabled,
+                "重复模组" => m.ModId.Length > 0 && dupIds.Contains(m.ModId),
+                "缺前置" => missing.Contains(m.FileName),
+                _ => true
+            };
+        });
+        mods = _sort.SelectedIndex switch
+        {
+            1 => mods.OrderByDescending(m => m.Enabled).ThenBy(m => m.Name),
+            2 => mods.OrderByDescending(m => { try { return new FileInfo(Path.Combine(m.Enabled ? HubServices.ModsDir(_inst) : HubServices.DisabledDir(_inst), m.FileName)).Length; } catch { return 0; } }),
+            _ => mods.OrderBy(m => m.Name)
+        };
+        _count.Text = $"筛选后 {mods.Count()} 个 · 当前启用 {all.Count(m => m.Enabled)} / 禁用 {all.Count(m => !m.Enabled)}" + (issues.Count > 0 ? "  ·  发现 " + issues.Count + " 条依赖问题" : "  ·  依赖正常");
         foreach (var m in mods)
         {
             var cb = new CheckBox { IsChecked = m.Enabled, VerticalAlignment = VerticalAlignment.Center, Width = 22 };
@@ -154,13 +187,18 @@ public sealed class WindowModManager : Window
             cb.Click += (_, _) => { HubServices.ToggleMod(_inst, entry.FileName); Dispatcher.BeginInvoke(new Action(Reload)); };
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
             DockPanel.SetDock(cb, Dock.Left); row.Children.Add(cb);
-            var txt = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
-            txt.Text = m.Name + (m.Version.Length > 0 ? "  " + m.Version : "") + "    " + m.FileName + (m.ModId.Length > 0 ? "    [" + m.ModId + "]" : "");
-            txt.Foreground = m.Enabled ? HubKit.Ink : Brushes.Gray;
-            row.Children.Add(txt);
+            long size = 0; try { size = new FileInfo(Path.Combine(m.Enabled ? HubServices.ModsDir(_inst) : HubServices.DisabledDir(_inst), m.FileName)).Length; } catch { }
+            string flags = (m.ModId.Length > 0 && dupIds.Contains(m.ModId) ? "  ⚠ 重复 ID" : "") + (missing.Contains(m.FileName) ? "  ⚠ 缺少前置" : "");
+            row.Children.Add(new TextBlock
+            {
+                Text = m.Name + (m.Version.Length > 0 ? "  " + m.Version : "") + "    " + m.FileName + (m.ModId.Length > 0 ? "    [" + m.ModId + "]" : "") + "    " + (size / 1024d).ToString("F0") + " KB" + flags,
+                VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = m.Enabled ? HubKit.Ink : Brushes.Gray
+            });
             _list.Children.Add(row);
         }
-        if (mods.Count == 0) _list.Children.Add(HubKit.Note("这个实例还没有模组。"));
+        if (!mods.Any()) _list.Children.Add(HubKit.Note("没有符合条件的模组。"));
+        foreach (var issue in issues.Take(8)) _list.Children.Add(HubKit.Note("⚠ " + issue));
     }
 }
 
@@ -168,19 +206,32 @@ public sealed class WindowPackManager : Window
 {
     private readonly McInstance _inst;
     private readonly StackPanel _body = new();
+    private readonly ComboBox _sort = new() { Width = 120, Margin = new Thickness(0, 0, 8, 7), ItemsSource = new[] { "按名称", "按启用状态", "按大小" } };
     public WindowPackManager(McInstance inst)
     {
         _inst = inst;
-        Title = "资源包 · 光影 · 数据包"; Width = 760; Height = 580;
+        Title = "资源包 · 光影 · 数据包"; Width = 840; Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = new SolidColorBrush(Color.FromRgb(252, 245, 251));
         FontFamily = new FontFamily("Microsoft YaHei UI");
+        _sort.SelectedIndex = 0;
+        _sort.SelectionChanged += (_, _) => Reload();
         var root = new StackPanel();
         root.Children.Add(HubKit.H("资源包 / 光影包 / 数据包"));
-        root.Children.Add(HubKit.Note("启用状态通过 .disabled 后缀切换；游戏内排序可在游戏的资源包页面调整。数据包放在存档的 datapacks 文件夹里。"));
+        root.Children.Add(HubKit.Note("支持 .zip 与 .mcpack（基岩版包也可导入）；启用状态通过 .disabled 后缀切换；显示 pack.mcmeta 描述。"));
         root.Children.Add(HubKit.Row(
-            HubKit.Btn("安装资源包 zip", () => Install("resourcepacks"), true),
-            HubKit.Btn("安装光影包 zip", () => Install("shaderpacks")),
-            HubKit.Btn("打开实例存档目录", () => OpenDir(Path.Combine(_inst.PathIndie, "saves")))
+            HubKit.Btn("安装资源包", () => Install("resourcepacks"), true),
+            HubKit.Btn("安装光影包", () => Install("shaderpacks")),
+            HubKit.Btn("安装数据包", () => Install("datapacks")),
+            _sort,
+            HubKit.Btn("打开存档目录", () => OpenDir(Path.Combine(_inst.PathIndie, "saves"))),
+            HubKit.Btn("导入基岩版包", () =>
+            {
+                var dlg = new OpenFileDialog { Filter = "基岩版包|*.mcpack;*.mcaddon;*.zip", Multiselect = true };
+                if (dlg.ShowDialog(this) != true) return;
+                int n = 0;
+                foreach (var f in dlg.FileNames) n += HubServices.ImportBedrockPack(f);
+                MessageBox.Show(this, "已导入 " + n + " 个包到基岩版数据目录。", "导入完成");
+            })
         ));
         root.Children.Add(_body);
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root, Padding = new Thickness(18) };
@@ -189,38 +240,80 @@ public sealed class WindowPackManager : Window
     private void OpenDir(string dir) { Directory.CreateDirectory(dir); Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true }); }
     private void Install(string sub)
     {
-        var dlg = new OpenFileDialog { Filter = "资源压缩包|*.zip" };
+        var dlg = new OpenFileDialog { Filter = "压缩包|*.zip;*.mcpack;*.mcaddon" };
         if (dlg.ShowDialog(this) != true) return;
         string dir = Path.Combine(_inst.PathIndie, sub); Directory.CreateDirectory(dir);
-        string target = Path.Combine(dir, Path.GetFileName(dlg.FileName));
-        File.Copy(dlg.FileName, target, true);
+        string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+        if (ext == ".mcpack" || ext == ".mcaddon")
+        {
+            using var zip = ZipFile.OpenRead(dlg.FileName);
+            string target = Path.Combine(dir, HubServices.SafeName(Path.GetFileNameWithoutExtension(dlg.FileName)));
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+            zip.ExtractToDirectory(target, true);
+        }
+        else
+        {
+            File.Copy(dlg.FileName, Path.Combine(dir, Path.GetFileName(dlg.FileName)), true);
+        }
         Reload();
     }
     private void Reload()
     {
         _body.Children.Clear();
-        foreach (string sub in new[] { "resourcepacks", "shaderpacks" })
+        foreach (string sub in new[] { "resourcepacks", "shaderpacks", "datapacks" })
         {
-            _body.Children.Add(HubKit.H(sub == "resourcepacks" ? "资源包" : "光影包", 15));
+            _body.Children.Add(HubKit.H(sub switch { "resourcepacks" => "资源包", "shaderpacks" => "光影包", _ => "数据包" }, 15));
             string dir = Path.Combine(_inst.PathIndie, sub); Directory.CreateDirectory(dir);
-            var files = Directory.GetFiles(dir).OrderBy(f => f).ToList();
-            var folders = Directory.GetDirectories(dir).OrderBy(f => f).ToList();
-            if (files.Count + folders.Count == 0) _body.Children.Add(HubKit.Note("还没有内容。"));
-            foreach (var f in files)
+            var entries = new List<string>();
+            entries.AddRange(Directory.GetFiles(dir).Where(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase)));
+            entries.AddRange(Directory.GetDirectories(dir));
+            if (entries.Count == 0) _body.Children.Add(HubKit.Note("还没有内容。"));
+            var ordered = _sort.SelectedIndex switch
             {
-                bool disabled = f.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
-                string name = Path.GetFileName(f);
-                _body.Children.Add(HubKit.Row(new CheckBox { IsChecked = !disabled, Tag = f, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center }));
-                var cb = (CheckBox)((WrapPanel)_body.Children[^1]).Children[0];
-                cb.Click += (_, _) => { Toggle(f); Reload(); };
+                1 => entries.OrderBy(e => e.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)),
+                2 => entries.OrderByDescending(e => { try { return Directory.Exists(e) ? Directory.EnumerateFiles(e, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) : new FileInfo(e).Length; } catch { return 0; } }),
+                _ => entries.OrderBy(e => Path.GetFileName(e))
+            };
+            foreach (var path in ordered)
+            {
+                bool folder = Directory.Exists(path);
+                bool disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                string label = Path.GetFileName(path);
+                string desc = "";
+                try
+                {
+                    if (folder)
+                    {
+                        var meta = Path.Combine(path, "pack.mcmeta");
+                        if (File.Exists(meta)) desc = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(meta), "\"description\"\\s*:\\s*\"([^\"]*)\"")?.Groups[1].Value ?? "";
+                    }
+                    else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase))
+                    {
+                        using var zip = ZipFile.OpenRead(path);
+                        var meta = zip.GetEntry("pack.mcmeta");
+                        if (meta != null) { using var r = new StreamReader(meta.Open()); desc = System.Text.RegularExpressions.Regex.Match(r.ReadToEnd(), "\"description\"\\s*:\\s*\"([^\"]*)\"")?.Groups[1].Value ?? ""; }
+                    }
+                }
+                catch { }
+                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+                var right = new StackPanel { Orientation = Orientation.Horizontal };
+                right.Children.Add(HubKit.Btn(disabled ? "启用" : "禁用", () => { if (folder) ToggleDir(path); else Toggle(path); Reload(); }));
+                DockPanel.SetDock(right, Dock.Right);
+                row.Children.Add(right);
+                row.Children.Add(new TextBlock { Text = label + "    " + desc + (disabled ? "  [已禁用]" : ""), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = disabled ? Brushes.Gray : HubKit.Ink });
+                _body.Children.Add(row);
             }
-            foreach (var d in folders) _body.Children.Add(HubKit.Note("文件夹：" + Path.GetFileName(d) + "（在游戏内管理）"));
         }
     }
     private static void Toggle(string f)
     {
         if (f.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) File.Move(f, f.Substring(0, f.Length - 9));
         else File.Move(f, f + ".disabled");
+    }
+    private static void ToggleDir(string path)
+    {
+        if (path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) Directory.Move(path, path.Substring(0, path.Length - 9));
+        else Directory.Move(path, path + ".disabled");
     }
 }
 
@@ -267,7 +360,16 @@ public sealed class WindowSkinLibrary : Window
                 HubKit.Btn("改名", () => { string n = HubKit.Ask("重命名皮肤", Path.GetFileNameWithoutExtension(f)); if (n.Length == 0) return; File.Move(f, Path.Combine(HubServices.SkinLibraryDir, HubServices.SafeName(n) + ".png")); Reload(); }),
                 HubKit.Btn("删除", () => { File.Delete(f); Reload(); })
             ));
-            stack.Children.Add(HubKit.Btn("复制路径", () => Clipboard.SetText(f)));
+            stack.Children.Add(HubKit.Row(
+                HubKit.Btn("复制路径", () => Clipboard.SetText(f)),
+                HubKit.Btn("导出 PNG", () =>
+                {
+                    var dlg = new SaveFileDialog { Filter = "皮肤 PNG|*.png", FileName = Path.GetFileName(f) };
+                    if (dlg.ShowDialog(this) != true) return;
+                    File.Copy(f, dlg.FileName, true);
+                })
+            ));
+            stack.Children.Add(new TextBlock { Text = new FileInfo(f).LastWriteTime.ToString("MM-dd HH:mm"), FontSize = 11, Foreground = Brushes.Gray, TextAlignment = TextAlignment.Center });
             _grid.Children.Add(stack);
         }
     }
@@ -281,6 +383,8 @@ public sealed class WindowSkinEditor : Window
     private readonly TextBox _hex = new() { Text = "#C04482", Width = 90 };
     private readonly ComboBox _brush = new() { Width = 64, ItemsSource = new[] { "1", "2", "4" }, SelectedIndex = 0 };
     private readonly Stack<(int x, int y, int argb)> _undo = new();
+    private readonly CheckBox _mirror = new() { Content = "左右镜像", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly TextBlock _oldHint = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(190, 80, 110)), Visibility = Visibility.Collapsed };
     private string _path;
     public WindowSkinEditor(string? path = null)
     {
@@ -298,8 +402,10 @@ public sealed class WindowSkinEditor : Window
             new TextBlock { Text = "颜色 ", VerticalAlignment = VerticalAlignment.Center }, _hex,
             new TextBlock { Text = "  笔刷 ", VerticalAlignment = VerticalAlignment.Center }, _brush,
             HubKit.Btn("填充", () => { if (_bmp == null || !TryColor(_hex.Text, out var c)) return; Fill(c); }),
-            HubKit.Btn("撤销", Undo)
+            HubKit.Btn("撤销", Undo),
+            _mirror
         ));
+        root.Children.Add(_oldHint);
         _img.Width = 384; _img.Height = 384;
         _img.MouseLeftButtonDown += (_, e) => PaintAt(e.GetPosition(_img), false);
         _img.MouseRightButtonDown += (_, e) => { PaintAt(e.GetPosition(_img), true); e.Handled = true; };
@@ -331,6 +437,9 @@ public sealed class WindowSkinEditor : Window
         _bmp = new WriteableBitmap(dec);
         _img.Source = _bmp;
         _undo.Clear();
+        bool old = dec.PixelWidth < 64 || dec.PixelHeight < 64;
+        _oldHint.Visibility = old ? Visibility.Visible : Visibility.Collapsed;
+        _oldHint.Text = old ? "这是旧版皮肤格式（小于 64×64），外层细节可能不完整；编辑保存不会自动补齐外层。" : "";
     }
 
     private void PaintAt(Point p, bool erase)
@@ -355,6 +464,18 @@ public sealed class WindowSkinEditor : Window
             if (oldArgb == argb) continue;
             _undo.Push((px, py, oldArgb));
             _bmp.WritePixels(new Int32Rect(px, py, 1, 1), new[] { argb }, 4, 0);
+            if (_mirror.IsChecked == true)
+            {
+                int mx = _bmp.PixelWidth - 1 - px;
+                var old2 = new byte[4];
+                _bmp.CopyPixels(new Int32Rect(mx, py, 1, 1), old2, 4, 0);
+                int oldArgb2 = BitConverter.ToInt32(old2, 0);
+                if (oldArgb2 != argb)
+                {
+                    _undo.Push((mx, py, oldArgb2));
+                    _bmp.WritePixels(new Int32Rect(mx, py, 1, 1), new[] { argb }, 4, 0);
+                }
+            }
         }
         _coord.Text = "像素 (" + x + ", " + y + ")";
     }

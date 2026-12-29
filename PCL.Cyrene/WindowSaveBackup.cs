@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using Microsoft.Win32;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -76,8 +78,14 @@ public class WindowSaveBackup : Window
         backup.Click += (_, _) => Backup();
         var open = new Button { Content = "打开存档目录", Width = 140, Height = 32 };
         open.Click += (_, _) => OpenSaves();
+        var export = new Button { Content = "导出选中存档", Width = 130, Height = 32, Margin = new Thickness(10, 0, 0, 0) };
+        export.Click += (_, _) => ExportWorld();
+        var check = new Button { Content = "检测存档完整性", Width = 130, Height = 32, Margin = new Thickness(10, 0, 0, 0) };
+        check.Click += (_, _) => CheckSaves();
         actions.Children.Add(backup);
         actions.Children.Add(open);
+        actions.Children.Add(export);
+        actions.Children.Add(check);
         panel.Children.Add(actions);
 
         panel.Children.Add(new TextBlock { Text = "已有备份（最早在下）", Foreground = new SolidColorBrush(Color.FromRgb(150, 90, 120)) });
@@ -146,7 +154,8 @@ public class WindowSaveBackup : Window
             foreach (var w in Directory.GetDirectories(saves))
             {
                 var mb = Math.Round(new DirectoryInfo(w).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) / 1024.0 / 1024.0, 1);
-                _saves.Items.Add($"{Path.GetFileName(w)}　（{mb} MB）");
+                bool healthy = IsHealthy(w);
+                _saves.Items.Add($"{Path.GetFileName(w)}　（{mb} MB）" + (healthy ? "" : "  ⚠ 可能损坏"));
             }
         }
 
@@ -208,6 +217,8 @@ public class WindowSaveBackup : Window
             var src = Path.Combine(dir, "saves-backup", pick);
             var dst = Path.Combine(dir, "saves");
             _status.Text = "正在恢复……";
+            var safety = Path.Combine(dir, "saves-backup", "before-restore-" + DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            if (Directory.Exists(dst)) CopyDir(dst, safety);
             CopyDir(src, dst);
             Log("已恢复：" + pick);
             Refresh();
@@ -217,6 +228,54 @@ public class WindowSaveBackup : Window
         {
             _status.Text = "恢复失败：" + ex.Message;
         }
+    }
+
+    private static bool IsHealthy(string worldDir)
+    {
+        try
+        {
+            string level = Path.Combine(worldDir, "level.dat");
+            if (!File.Exists(level)) return false;
+            using var fs = File.OpenRead(level);
+            int b0 = fs.ReadByte(), b1 = fs.ReadByte();
+            return b0 == 0x1f && b1 == 0x8b;
+        }
+        catch { return false; }
+    }
+
+    private void CheckSaves()
+    {
+        var dir = InstDir;
+        if (dir is null) return;
+        var saves = Path.Combine(dir, "saves");
+        if (!Directory.Exists(saves)) { _status.Text = "没有 saves 目录。"; return; }
+        int bad = 0, total = 0;
+        foreach (var w in Directory.GetDirectories(saves))
+        {
+            total++;
+            if (IsHealthy(w)) Log("✅ " + Path.GetFileName(w) + "  level.dat 正常");
+            else { bad++; Log("❌ " + Path.GetFileName(w) + "  level.dat 缺失或不是 gzip，可能损坏"); }
+        }
+        _status.Text = bad == 0 ? $"检测了 {total} 个存档，看起来都正常。" : $"检测了 {total} 个存档，{bad} 个可能损坏。可以先备份，再尝试恢复旧备份。";
+    }
+
+    private void ExportWorld()
+    {
+        var dir = InstDir;
+        string? pick = _saves.SelectedItem?.ToString();
+        if (dir is null || string.IsNullOrEmpty(pick)) { _status.Text = "先在上面选一个存档。"; return; }
+        string name = pick.Split('　')[0].Trim();
+        var src = Path.Combine(dir, "saves", name);
+        if (!Directory.Exists(src)) { _status.Text = "找不到选中的存档目录。"; return; }
+        var dlg = new SaveFileDialog { Filter = "存档压缩包|*.zip", FileName = name + ".zip" };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            if (File.Exists(dlg.FileName)) File.Delete(dlg.FileName);
+            ZipFile.CreateFromDirectory(src, dlg.FileName, CompressionLevel.Optimal, true);
+            _status.Text = "已导出到 " + dlg.FileName;
+        }
+        catch (Exception ex) { _status.Text = "导出失败：" + ex.Message; }
     }
 
     private static void CopyDir(string src, string dst)

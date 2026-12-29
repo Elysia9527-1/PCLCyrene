@@ -24,6 +24,7 @@ public sealed class MySkin3D : Grid
     private readonly Model3DGroup _character = new();
     private readonly Dictionary<string, GeometryModel3D> _parts = new();
     private readonly Dictionary<string, GeometryModel3D> _outerParts = new();
+    private bool _outerVisible = true;
     private readonly AxisAngleRotation3D _yawRotation = new(new Vector3D(0, 1, 0), 0d);
     private readonly AxisAngleRotation3D _pitchRotation = new(new Vector3D(1, 0, 0), 0d);
     private readonly AxisAngleRotation3D _rightArmRotation = new(new Vector3D(0, 0, 1), -6d);
@@ -117,6 +118,27 @@ public sealed class MySkin3D : Grid
         2 => "张开双臂",
         _ => "站立"
     };
+
+    public bool ShowOuter
+    {
+        get => _outerVisible;
+        set
+        {
+            if (_outerVisible == value) return;
+            _outerVisible = value;
+            UpdateOuterPresence();
+        }
+    }
+
+    private void UpdateOuterPresence()
+    {
+        foreach (var outer in _outerParts.Values)
+        {
+            bool on = _outerVisible && _hasSkin && outer.Geometry is not null;
+            outer.Material = on ? _skinMaterial : null;
+            outer.BackMaterial = null;
+        }
+    }
 
     public bool ShowCape
     {
@@ -225,6 +247,7 @@ public sealed class MySkin3D : Grid
             }
         }
 
+        UpdateOuterPresence();
         UpdateCapePresence();
     }
 
@@ -264,7 +287,7 @@ public sealed class MySkin3D : Grid
         var outer = _outerParts[key];
         outer.Geometry = BuildBoxMesh(w + inflate * 2, h + inflate * 2, d + inflate * 2, scale,
             front, back, right, left, top, bottom);
-        outer.Material = _hasSkin ? _skinMaterial : null;
+        outer.Material = _hasSkin && _outerVisible ? _skinMaterial : null;
         outer.BackMaterial = null;
     }
 

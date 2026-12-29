@@ -39,6 +39,30 @@ public partial class WindowDock : Window
             Activate();
         };
         Closed += (_, _) => _timer.Stop();
+        DockCard.MouseWheel += (_, e) =>
+        {
+            double v = Math.Clamp((PCL.Cyrene.HubServices.State.DockOpacity) + (e.Delta > 0 ? 0.04 : -0.04), 0.35, 1.0);
+            PCL.Cyrene.HubServices.State.DockOpacity = Math.Round(v, 2);
+            DockCard.Opacity = PCL.Cyrene.HubServices.State.DockOpacity;
+            PCL.Cyrene.HubServices.SaveState();
+            e.Handled = true;
+        };
+        DockCard.MouseRightButtonUp += (_, e) =>
+        {
+            var menu = new System.Windows.Controls.ContextMenu();
+            var top = new System.Windows.Controls.MenuItem { Header = PCL.Cyrene.HubServices.State.DockTopmost ? "取消置顶" : "置顶显示" };
+            top.Click += (_, _) => { PCL.Cyrene.HubServices.State.DockTopmost = !PCL.Cyrene.HubServices.State.DockTopmost; Topmost = PCL.Cyrene.HubServices.State.DockTopmost; PCL.Cyrene.HubServices.SaveState(); };
+            var expand = new System.Windows.Controls.MenuItem { Header = "展开主窗口" };
+            expand.Click += (_, _) => ExpandRequested?.Invoke(this, EventArgs.Empty);
+            var hide = new System.Windows.Controls.MenuItem { Header = "收起启动坞" };
+            hide.Click += (_, _) => ExpandRequested?.Invoke(this, EventArgs.Empty);
+            menu.Items.Add(expand);
+            menu.Items.Add(top);
+            menu.Items.Add(hide);
+            menu.PlacementTarget = DockCard;
+            menu.IsOpen = true;
+            e.Handled = true;
+        };
         PCL.Cyrene.WindowCyreneHub.DockOpacityChanged += v => Dispatcher.BeginInvoke(new Action(() => DockCard.Opacity = v));
     }
 
