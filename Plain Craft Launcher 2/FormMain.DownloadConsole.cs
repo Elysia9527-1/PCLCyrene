@@ -26,12 +26,12 @@ public partial class FormMain
     {
         try
         {
-            radius = Math.Clamp(radius, 0, 24);
-            RectForm.RadiusX = radius;
-            RectForm.RadiusY = radius;
+            // 透明圆角在远程桌面/录屏合成下会渲染成黑色外圈，窗口统一使用不透明方角
+            RectForm.RadiusX = 0;
+            RectForm.RadiusY = 0;
             var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
             if (chrome is not null)
-                chrome.CornerRadius = new CornerRadius(radius);
+                chrome.CornerRadius = new CornerRadius(0);
         }
         catch
         {
