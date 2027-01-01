@@ -55,6 +55,10 @@ public class WindowSeedQuery : Window
     private readonly TextBlock _meta = new();
     private readonly TextBlock _verText = new();
     private readonly TextBlock _depthText = new();
+    private readonly TextBlock _editionText = new();
+    private Border _editionBorder = new();
+    private readonly System.Collections.Generic.List<(string Name, Action Act)> _editionItems = new();
+    private int _editionIndex;
     private Border _verBorder = new();
     private readonly System.Collections.Generic.List<(string Name, Action Act)> _verItems = new();
     private readonly Grid _overlay = new();
@@ -72,6 +76,7 @@ public class WindowSeedQuery : Window
     private readonly TextBlock _centerText = new();
     private readonly TextBlock _areaText = new();
     private readonly TextBlock _panelSeed = new();
+    private readonly TextBlock _panelVersion = new();
     private readonly TextBlock _dimText = new();
     private readonly System.Collections.Generic.List<SeedJournalPin> _markers = new();
     private readonly TextBox _journalNote = new();
@@ -185,6 +190,38 @@ public class WindowSeedQuery : Window
         ("1.13.x", "java_1_13"),
         ("1.12 及更早", "java_1_12")
     };
+
+    private static readonly (string Name, string Platform)[] BedrockVersions =
+    {
+        ("26.70 - 26.71", "bedrock_26_70"),
+        ("26.60 - 26.66", "bedrock_26_60"),
+        ("26.50 - 26.52", "bedrock_26_50"),
+        ("26.30 - 26.45", "bedrock_26_30"),
+        ("26.0 - 26.23", "bedrock_26_0"),
+        ("1.21.120 - 1.21.132", "bedrock_1_21_120"),
+        ("1.21.111 - 1.21.114", "bedrock_1_21_110"),
+        ("1.21.90 - 1.21.101", "bedrock_1_21_90"),
+        ("1.21.60 - 1.21.84", "bedrock_1_21_60"),
+        ("1.21.50", "bedrock_1_21_50"),
+        ("1.21 - 1.21.40", "bedrock_1_21"),
+        ("1.20.60 - 1.20.81", "bedrock_1_20_60"),
+        ("1.20.0 - 1.20.51", "bedrock_1_20"),
+        ("1.19", "bedrock_1_19"),
+        ("1.18", "bedrock_1_18"),
+        ("1.17", "bedrock_1_17"),
+        ("1.16", "bedrock_1_16"),
+        ("1.14", "bedrock_1_14")
+    };
+
+    private static readonly string[] Editions = { "Java 版", "基岩版" };
+
+    private (string Name, string Platform)[] CurrentVersions => _editionIndex == 1 ? BedrockVersions : Versions;
+
+    private string EditionName => Editions[Math.Clamp(_editionIndex, 0, Editions.Length - 1)];
+
+    private string CurrentVersionName => CurrentVersions[Math.Clamp(_versionIndex, 0, CurrentVersions.Length - 1)].Name;
+
+    private string JournalVersionKey => _editionIndex == 1 ? "基岩版 " + CurrentVersionName : CurrentVersionName;
 
     private static readonly string[] Dimensions = { "主世界", "下界", "末地" };
     private static readonly string[] DimensionParams = { "overworld", "nether", "end" };
@@ -302,9 +339,19 @@ public class WindowSeedQuery : Window
     public WindowSeedQuery(string seed, string version) : this()
     {
         _seed.Text = string.IsNullOrWhiteSpace(seed) ? "0" : seed;
-        var index = Array.FindIndex(Versions, v => string.Equals(v.Name, version, StringComparison.OrdinalIgnoreCase));
-        if (index >= 0) _versionIndex = index;
-        _verText.Text = Versions[_versionIndex].Name;
+        var bedrockIndex = Array.FindIndex(BedrockVersions, v => string.Equals(v.Name, version, StringComparison.OrdinalIgnoreCase));
+        if (bedrockIndex >= 0)
+        {
+            _editionIndex = 1;
+            _versionIndex = bedrockIndex;
+        }
+        else
+        {
+            var index = Array.FindIndex(Versions, v => string.Equals(v.Name, version, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0) _versionIndex = index;
+        }
+        _editionText.Text = EditionName;
+        _verText.Text = CurrentVersionName;
     }
 
     // ————————————————— 左侧图标栏 —————————————————
@@ -470,7 +517,7 @@ public class WindowSeedQuery : Window
         _meta.FontSize = 12;
         _meta.VerticalAlignment = VerticalAlignment.Center;
         _meta.Margin = new Thickness(10, 2, 0, 0);
-        _meta.Text = "Java 版 · 主世界";
+        _meta.Text = "Java 版 " + Versions[0].Name + " · 主世界";
         titleLeft.Children.Add(_meta);
         Grid.SetColumn(titleLeft, 0);
         titleRow.Children.Add(titleLeft);
@@ -499,14 +546,14 @@ public class WindowSeedQuery : Window
 
         var osGroup = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 8) };
         osGroup.Children.Add(FieldLabel("版本类型"));
-        var osBox = Chip("Java 版", true);
-        osBox.MinWidth = 118;
-        osGroup.Children.Add(osBox);
+        _editionBorder = Dropdown(_editionText, "Java 版", 118);
+        _editionBorder.MinWidth = 118;
+        osGroup.Children.Add(_editionBorder);
         row1.Children.Add(osGroup);
 
         var verGroup = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 8) };
         verGroup.Children.Add(FieldLabel("游戏版本"));
-        _verBorder = Dropdown(_verText, Versions[0].Name, 128);
+        _verBorder = Dropdown(_verText, CurrentVersionName, 128);
         _verBorder.MinWidth = 118;
         verGroup.Children.Add(_verBorder);
         row1.Children.Add(verGroup);
@@ -722,7 +769,7 @@ public class WindowSeedQuery : Window
 
     private void OpenMenu(Border host)
     {
-        var items = host == _verBorder ? _verItems : _depthItems;
+        var items = host == _editionBorder ? _editionItems : host == _verBorder ? _verItems : _depthItems;
         if (items.Count == 0) return;
 
         var list = new StackPanel { Margin = new Thickness(4) };
@@ -923,16 +970,36 @@ public class WindowSeedQuery : Window
         _overlayCanvas.Children.Clear();
     }
 
+    private void FillEditionMenu()
+    {
+        _editionItems.Clear();
+        for (var i = 0; i < Editions.Length; i++)
+        {
+            var index = i;
+            _editionItems.Add((Editions[i], () =>
+            {
+                if (_editionIndex == index) return;
+                _editionIndex = index;
+                _editionText.Text = Editions[index];
+                _versionIndex = 0;
+                _verText.Text = CurrentVersionName;
+                FillVersionMenu();
+                LoadMap(true);
+            }));
+        }
+    }
+
     private void FillVersionMenu()
     {
         _verItems.Clear();
-        for (var i = 0; i < Versions.Length; i++)
+        var versions = CurrentVersions;
+        for (var i = 0; i < versions.Length; i++)
         {
             var index = i;
-            _verItems.Add((Versions[i].Name, () =>
+            _verItems.Add((versions[i].Name, () =>
             {
                 _versionIndex = index;
-                _verText.Text = Versions[index].Name;
+                _verText.Text = versions[index].Name;
                 LoadMap(true);
             }));
         }
@@ -1023,7 +1090,7 @@ public class WindowSeedQuery : Window
             Text = "正在算地形……", FontSize = 15, Foreground = Pink,
             HorizontalAlignment = HorizontalAlignment.Center
         });
-        _placeholderHint.Text = "种子 " + _seed.Text + " · " + Versions[0].Name;
+        _placeholderHint.Text = "种子 " + _seed.Text + " · " + CurrentVersionName;
         _placeholderHint.FontSize = 12;
         _placeholderHint.Foreground = Dim;
         _placeholderHint.HorizontalAlignment = HorizontalAlignment.Center;
@@ -1275,6 +1342,7 @@ public class WindowSeedQuery : Window
     {
         if (_initStarted) return;
         _initStarted = true;
+        FillEditionMenu();
         FillVersionMenu();
         FillDepthMenu();
 
@@ -1504,7 +1572,7 @@ public class WindowSeedQuery : Window
     {
         _web.Visibility = Visibility.Hidden;
         _placeholder.Visibility = Visibility.Visible;
-        _placeholderHint.Text = "种子 " + SeedText() + " · " + Versions[Math.Max(_versionIndex, 0)].Name;
+        _placeholderHint.Text = "种子 " + SeedText() + " · " + EditionName + " " + CurrentVersionName;
         _placeholderActions.Visibility = Visibility.Collapsed;
     }
 
@@ -1560,7 +1628,7 @@ public class WindowSeedQuery : Window
 
         stack.Children.Add(SectionLabel("概览"));
         stack.Children.Add(Line2("种子", "# " + SeedText()));
-        stack.Children.Add(Line2("版本", "Java 版 · " + Versions[Math.Max(_versionIndex, 0)].Name));
+        stack.Children.Add(Line2("版本", EditionName + " · " + CurrentVersionName, _panelVersion));
         stack.Children.Add(Line2("维度", "主世界", _dimText));
         stack.Children.Add(Line2("地图中心", "—", _centerText));
         stack.Children.Add(Line2("光标位置", "把鼠标移到地图上", _cursorText));
@@ -1844,6 +1912,7 @@ public class WindowSeedQuery : Window
         var (x, z) = CenterCoords();
         _centerText.Text = $"X {x}　Z {z}";
         _panelSeed.Text = "# " + SeedText();
+        _panelVersion.Text = EditionName + " · " + CurrentVersionName;
         _dimText.Text = Dimensions[Math.Max(_dimIndex, 0)];
         if (_cursorText.Text != _mapCoord.Text) _cursorText.Text = _mapCoord.Text;
         RefreshMarkers();
@@ -1973,7 +2042,7 @@ public class WindowSeedQuery : Window
 
     private void LoadJournal()
     {
-        var key = SeedText() + "|" + Versions[Math.Max(_versionIndex, 0)].Name;
+        var key = SeedText() + "|" + JournalVersionKey;
         if (key == _journalKey && _journalEntry != null)
         {
             RefreshJournalUi();
@@ -1982,7 +2051,7 @@ public class WindowSeedQuery : Window
 
         SaveCurrentNote();
         _journalKey = key;
-        _journalEntry = SeedJournalStore.Get(SeedText(), Versions[Math.Max(_versionIndex, 0)].Name);
+        _journalEntry = SeedJournalStore.Get(SeedText(), JournalVersionKey);
         SeedJournalStore.ImportLegacyMarkers(_journalEntry);
         SeedJournalStore.MarkOpened(_journalEntry);
         _journalNote.Text = _journalEntry.Note;
@@ -2186,7 +2255,7 @@ public class WindowSeedQuery : Window
 
     private string CurrentUrl(bool bust = false)
     {
-        var platform = Versions[Math.Max(_versionIndex, 0)].Platform;
+        var platform = CurrentVersions[Math.Clamp(_versionIndex, 0, CurrentVersions.Length - 1)].Platform;
         // 只改 # 后面的部分浏览器不会重新加载页面，换种子时补一个查询参数逼它重来一次
         var query = bust ? "?r=" + DateTime.Now.Ticks : "";
         var x = string.IsNullOrWhiteSpace(_coordX.Text) ? "0" : _coordX.Text.Trim();
@@ -2208,7 +2277,7 @@ public class WindowSeedQuery : Window
             return;
         }
 
-        _meta.Text = "Java 版 " + Versions[Math.Max(_versionIndex, 0)].Name + " · " + Dimensions[Math.Max(_dimIndex, 0)];
+        _meta.Text = EditionName + " " + CurrentVersionName + " · " + Dimensions[Math.Max(_dimIndex, 0)];
         var url = CurrentUrl(force);
         if (!force && url == _loadedUrl) return;
 

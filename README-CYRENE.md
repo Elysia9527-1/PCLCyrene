@@ -7,7 +7,7 @@
 
 ## 功能
 
-- 当前版本 V1.26.1：修复远程桌面 / 录屏下的窗口黑边；18 项功能补全（基岩版本地安装/资源导入、自检与崩溃一键禁用、下载源权重、皮肤增强、实例标签、模组筛选、资源包管理、存档校验、日志过滤、壁纸取色、账号清单）
+- 当前版本 V1.27.0：种子地图新增版本类型下拉，可在 Java 版与基岩版之间切换，版本列表与 Chunkbase 基岩版平台同步，基岩版种子手账分开保存；另有远程桌面黑边修复与 18 项功能补全
 - 粉色 / 蓝色主题可切换（默认蓝），配色实验室支持自定义色相、彩度、明暗、压暗和圆角
 - 首页时光 Hero、下载指挥台、种子地图 / 种子手账、版本回滚保险箱
 - 在线更新（GitHub Releases / Gitee 双源）与本地更新包
@@ -21,7 +21,7 @@
 ## 下载
 
 见 [Releases](https://github.com/Elysia9527-1/PCLCyrene/releases)：
-CyreneLauncher-Setup-1.26.1.exe（安装包）、CyreneLauncher-Update-1.26.1.zip（更新包）。
+CyreneLauncher-Setup-1.27.0.exe（安装包）、CyreneLauncher-Update-1.27.0.zip（更新包）。
 
 国内源码镜像：[gitee.com/ggoidzuuen/pcl-cryene](https://gitee.com/ggoidzuuen/pcl-cryene)；启动器内检查更新会同时查询 Gitee 与 GitHub，下载时 Gitee 优先、失败自动回退 GitHub。
 
